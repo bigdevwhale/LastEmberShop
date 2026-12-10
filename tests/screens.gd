@@ -92,6 +92,60 @@ func run() -> void:
 		await story_screens()
 		done()
 		return
+	if "--motion" in OS.get_cmdline_user_args():
+		# frames caught in the middle of a move: tiles in flight, then the last ember
+		app.g.new_run(false)
+		app.S.relics=[3]
+		app.S.route=4
+		app.S.step=1
+		app.S.screen="map"
+		app.g.board.rng.seed=4411
+		app.g.battle("road",false)
+		app.render()
+		await wait_frames(3)
+		var first:Array=Driver.suggest(app.g)
+		var f=app.field
+		click(f.get_global_transform()*f.center(first[0]),true)
+		click(f.get_global_transform()*f.center(first[1]),false)
+		await create_timer(0.36,true,false,true).timeout
+		await shot("40-tiles-in-flight")
+		while app.busy: await process_frame
+		app.S.hp=2
+		app.S.armor=0
+		app.S.intent=1
+		app.S.hits=2
+		app.render()
+		await shot("41-heavy-strike")
+		# a move away from the root, so nothing calls the strike off
+		var second:Array=[]
+		for mv in app.g.board.moves():
+			var trial=app.g.get_script().new()
+			trial.dry=true
+			trial.s=app.S.duplicate(true)
+			trial.board.tiles=app.g.board.tiles.duplicate()
+			trial.board.rng.state=app.g.board.rng.state
+			trial.play(mv[0],mv[1])
+			if trial.report.get("ember",false):
+				second=mv
+				break
+		check(not second.is_empty(),"a move that lets the strike land")
+		f=app.field
+		click(f.get_global_transform()*f.center(second[0]),true)
+		click(f.get_global_transform()*f.center(second[1]),false)
+		var limit:=Time.get_ticks_msec()+6000
+		while not app.g.report.get("ember",false) and Time.get_ticks_msec()<limit: await process_frame
+		check(app.g.report.get("ember",false),"the last ember lit")
+		while app.busy and Time.get_ticks_msec()<limit:
+			await process_frame
+			for node in app.canvas.get_children():
+				if node is Label and ("уголёк!" in node.text):
+					await shot("42-last-ember")
+					limit=0
+					break
+		while app.busy: await process_frame
+		await shot("43-after-ember")
+		done()
+		return
 	if compact:
 		await shot("compact-ru-prologue")
 		await tap_button("Русский / English")

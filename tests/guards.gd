@@ -68,6 +68,8 @@ func _initialize() -> void:
 		if id==Guards.OWL: check(g.report.lost==0 and g.s.hits==1,"silent beat counts")
 		if id==Guards.ROOK: check(g.report.lost==before_power-3,"rook uses forecast")
 		g.s.intent=1
+		# keep Mara healthy so the last ember does not light and hand back a tool charge
+		g.s.hp=g.max_hp()
 		g.apply_turn(quiet,false)
 		if id==Guards.MAGPIE: check(g.s.money==coins-3,"unprotected purse loses coins")
 		if id==Guards.TOAD: check(g.s.charge==charge-3,"unprotected tool loses charge")

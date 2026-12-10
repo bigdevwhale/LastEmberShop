@@ -32,6 +32,7 @@ var tile_size: float:
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
+	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func _process(dt: float) -> void:
@@ -72,6 +73,7 @@ func center(p:int) -> Vector2:
 	return (Vector2(p%7,p/7)+Vector2(0.5,0.5))*tile_size
 
 const TOKENS=preload("res://art/tokens.png")
+const PAPER=preload("res://art/paper.png")
 
 func gem(v:int,pos:Vector2,scale_factor:float=1.0) -> void:
 	if scale_factor<=0.01 or v<0: return
@@ -81,7 +83,11 @@ func gem(v:int,pos:Vector2,scale_factor:float=1.0) -> void:
 	draw_set_transform(pos,0,Vector2.ONE*scale_value)
 	var side:=Vector2(TOKENS.get_size())/Vector2(3,2)
 	var src:=Rect2(Vector2(id%3,id/3)*side,side)
-	var bounds:=Rect2(-31,-31,62,62)
+	var bounds:=Rect2(-32,-32,64,64)
+	# a soft pencil shadow sits the tile on the page
+	draw_set_transform(pos+Vector2(0,25)*scale_value,0,Vector2(1.0,0.32)*scale_value)
+	draw_circle(Vector2.ZERO,22,Color(0.0,0.0,0.0,0.22) if Pal.dark else Color(0.3,0.22,0.15,0.13),true,-1,true)
+	draw_set_transform(pos,0,Vector2.ONE*scale_value)
 	var tint:=Color("#6f8790") if v==25 and game.s.tutorial==1 else Color.WHITE
 	if v==25 and game.s.tutorial>1:
 		draw_circle(Vector2.ZERO,27,Pal.tc(Color(0.651,0.438,0.189,0.19)),true,-1,true)
@@ -119,6 +125,7 @@ func _draw() -> void:
 			draw_line(r.position+Vector2(5,5),r.get_center(),Pal.tc(Color("#5f93a6")),2,true)
 		if i in s.get("vines",[]): draw_rect(r,Pal.tc(Color("#bfd6ad")))
 		if i==selected or i in guide:
+			draw_rect(r.grow(-1),Pal.tc(Color(0.91,0.78,0.56,0.55)))
 			draw_rect(r.grow(-1),Pal.tc(BRASS),false,3)
 		if i==s.get("mark",-1) and (game.rule_on(0) or game.rule_on(1)) and not s.tutorial:
 			draw_rect(r.grow(-2),Pal.tc(Color("#884220")),false,2)
@@ -133,6 +140,7 @@ func _draw() -> void:
 					var x:float=3.0 if side==0 else size.x-3.0
 					var d:=1.0 if side==0 else -1.0
 					draw_colored_polygon(PackedVector2Array([Vector2(x,y-9),Vector2(x+9*d,y),Vector2(x,y+9)]),Pal.tc(Color("#884f20")))
+	draw_texture_rect(PAPER,Rect2(Vector2.ZERO,size),true,Color(0.86,0.9,1.0,0.3) if Pal.dark else Color(0.42,0.31,0.2,1.0))
 	var tiles:Array=stage.get("tiles",displayed) if animating else displayed
 	for i in 49:
 		var value:int=tiles[i]
@@ -154,12 +162,19 @@ func _draw() -> void:
 					if old==-1: sc=0.35+0.65*fraction
 		elif preview_tiles.size()==49:
 			value=preview_tiles[i]
+		elif i==selected and not low_motion:
+			# the chosen tile lifts off the page and breathes
+			sc=1.1+0.03*sin(pulse*6.0)
 		gem(value,at,sc)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if animating and stage.type=="match" and i in stage.hit and not low_motion:
-			for n in 3:
-				var posn:=at+Vector2.from_angle(n*TAU/3+i)*(6.0+fraction*22)
-				draw_circle(posn,2.4*(1-fraction),Pal.tc(BRASS),true,-1,true)
+			# a splash of the tile's own colour, then droplets flung outwards
+			var paint:Color=COLORS[value%5] if value>=0 and value<25 else Pal.tc(BRASS)
+			draw_circle(at,ts*(0.18+0.34*fraction),Color(paint,0.34*(1.0-fraction)),true,-1,true)
+			draw_arc(at,ts*(0.2+0.36*fraction),0,TAU,24,Color(paint.darkened(0.25),0.5*(1.0-fraction)),1.6,true)
+			for n in 5:
+				var posn:=at+Vector2.from_angle(n*TAU/5+i)*(8.0+fraction*ts*0.5)
+				draw_circle(posn,3.2*(1-fraction),Color(paint.darkened(0.15),0.9),true,-1,true)
 		if animating and stage.type=="match" and i in stage.made:
 			draw_arc(at,ts*0.43*fraction,0,TAU,28,Pal.tc(PALE),3,true)
 		if not animating and i==s.get("mark",-1) and (game.rule_on(0) or game.rule_on(1)) and not s.tutorial:

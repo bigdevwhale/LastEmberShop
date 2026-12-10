@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bj2sscndthmx2"
-path="res://.godot/imported/Caveat-Bold.ttf-1751c3a8bb5fe39c1bc0d901e9a5ae1e.fontdata"
+uid="uid://34ia7sb484ml"
+path="res://.godot/imported/Kurale-Regular.ttf-4fd0526d23d65ab59832fa6f991334bd.fontdata"
 
 [deps]
 
-source_file="res://art/type/Caveat-Bold.ttf"
-dest_files=["res://.godot/imported/Caveat-Bold.ttf-1751c3a8bb5fe39c1bc0d901e9a5ae1e.fontdata"]
+source_file="res://art/type/Kurale-Regular.ttf"
+dest_files=["res://.godot/imported/Kurale-Regular.ttf-4fd0526d23d65ab59832fa6f991334bd.fontdata"]
 
 [params]
 

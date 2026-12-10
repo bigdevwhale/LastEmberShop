@@ -6,6 +6,19 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [2.2.0] - 2026-12-10
+
+- Longer, tenser fights. Guards have more health and hit harder, so a fight now runs nine to twelve turns with three or four strikes to answer instead of two.
+- Every third strike is heavy: half as strong again, announced on the strike card, with one more turn to prepare.
+- The last ember. Once between visits to the workshop a deadly strike leaves Mara on 1 health and hands back one use of the tool.
+- The counter. When a route is finished, three townsfolk come to the shop: trade leftover coins for wax, armour, charge or health for the next road.
+- The mail town is fairer: a strap now breaks only when armour takes less than a third of a strike, and the gate fights carry a fourth strap. Ice and beacon fights last longer.
+- New type: Kurale for headings and buttons, Literata for text. The handwritten Caveat is gone.
+- Music: one quiet loop for the road and the shop, another for fights. It has its own switch in the pause menu.
+- The fight screen is redrawn: a larger, clean portrait of the guard, matched tiles fly to what they feed, colour splashes on every match, and Mara's note fills the space under the board.
+- Every picture is now smooth at small sizes. The road on the atlas is inked as a dashed pen line, the page has paper grain, and gears no longer look like coals.
+
+
 ## [2.1.0] - 2026-12-10
 
 - New look: every picture is redrawn in pen and ink with watercolour, from Mara and Mallow to the guards, the tiles and the 16 relics.

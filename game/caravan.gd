@@ -10,10 +10,17 @@ const START_RELICS := [0,2,3]
 const BREAD_HEAL := 6
 const RELIC_COUNT := 16
 # Enemy health multiplier and strike bonus for each difficulty: warm hearth, the road, the storm.
-const DIFFICULTY_HP := [0.8,1.0,1.3]
-const DIFFICULTY_POWER := [0,1,3]
+const DIFFICULTY_HP := [0.8,1.0,1.25]
+const DIFFICULTY_POWER := [0,2,4]
 # Workshop upgrades bought with wax: key, wax cost per level.
 const UPGRADES := [["hull",[4,7]],["purse",[3,5]],["oil",[4]],["hook",[9]]]
+# Guards have more health than in 2.0 so a fight lasts three or four strikes, not two.
+const FOE_HP := 1.9
+# Every third strike is a heavy one: half as strong again, and it takes a turn longer to wind up.
+const HEAVY_EVERY := 3
+const STRIKE := 10
+# Customers at the counter after a finished route: what they pay with, how much, what they give, how much.
+const OFFERS := [["money",5,"wax",1],["money",9,"wax",2],["money",4,"guard",6],["money",5,"charge",6],["money",5,"heal",8]]
 var board := Board.new()
 var dry := false
 var file_base := "user://caravan"
@@ -30,7 +37,7 @@ func fresh() -> void:
 		"route":0,"step":0,"endless":0,"hp":MAX_HP,"armor":0,"money":0,"charge":6,"relics":[],
 		"stats":{},"run_wax":0,"turn":0,"tutorial":0,"run_active":false,"last_path":"road",
 		"won":0,"timed":false,"timer":0.0,"bonus":0,"reward":[],"tiles":[],"rng":board.rng.state,
-		"difficulty":1,"upgrades":{},"best_endless":0}
+		"difficulty":1,"upgrades":{},"best_endless":0,"offers":[],"served":[],"next_charge":0,"next_heal":0,"music":true}
 	s.time_log=[0.0,0.0,0.0,0.0]
 	new_run(false)
 	s.screen = "comic"
@@ -74,6 +81,7 @@ func restore() -> bool:
 	s.merge({"vouchers":0,"order_paid":false,"starter_drawer":false,"packed_bread":false,"battle_bread":false},false)
 	s.merge({"dark":false,"theme_chosen":false})
 	s.merge({"difficulty":1,"upgrades":{},"best_endless":0,"dealt":0,"lost_hp":0,"fight_waves":0},false)
+	s.merge({"ember":true,"offers":[],"served":[],"next_charge":0,"next_heal":0,"music":true},false)
 	board.tiles = s.tiles.duplicate()
 	board.rng.state = s.rng
 	return true
@@ -129,8 +137,9 @@ func new_run(save := true) -> void:
 	s.merge({"route":s.unlocked,"step":0,"hp":max_hp(),"armor":0,"money":4+3*upgrade("purse"),"charge":6+3*upgrade("oil"),"relics":[],
 		"stats":{},"run_wax":0,"turn":0,"run_active":true,"won":0,"tool":s.selected_tool,
 		"last_path":"road","timed":false,"timer":0.0,"bonus":0,"tutorial":0,"screen":"map","guard":-1,"countered":false,
-		"vouchers":0,"order_paid":false,"starter_drawer":false,"packed_bread":false,"battle_bread":false},true)
+		"vouchers":0,"order_paid":false,"starter_drawer":false,"packed_bread":false,"battle_bread":false,"ember":true},true)
 	s.branch=""
+	s.offers=[]
 	if s.kit >= 0:
 		s.relics.append(s.kit)
 	elif s.seen_intro or s.unlocked>0:
@@ -181,15 +190,15 @@ func battle(path: String,save := true) -> void:
 			6: objective = "survive"
 		if not elite and ((d==2 and s.step==0) or (s.step==0 and s.route%3==1)):
 			objective = "lantern"
-	var hp := 42 + d*5 + (18 if elite else 0) + (34 if chief else 0)
+	var hp := 42 + d*5 + (18 if elite else 0) + (20 if chief else 0)
 	if s.route == 0 and not elite:
 		hp = 18
 	elif path!="lesson":
-		hp = roundi(hp*DIFFICULTY_HP[int(s.get("difficulty",1))])
+		hp = roundi(hp*FOE_HP*DIFFICULTY_HP[int(s.get("difficulty",1))])
 	s.merge({"screen":"battle","enemy":hp,"max_enemy":hp,"elite":elite,"chief":chief,"practice":practice,
-		"intent":3 if practice else 2,"power":maxi(2,7+d/2+(2 if elite else 0)+DIFFICULTY_POWER[int(s.get("difficulty",1))]),"phase":1,"rule":rule,
+		"intent":3 if practice else 2,"power":maxi(2,STRIKE+d/2+(2 if elite else 0)+DIFFICULTY_POWER[int(s.get("difficulty",1))]),"phase":1,"rule":rule,
 		"mark":board.rng.randi_range(8,40),"seal":board.rng.randi_range(0,4),"objective":objective,
-		"progress":0,"needed":3,"cargo":3,"ice":[9,25,38],"beacons":[36,24,12],"vines":[],
+		"progress":0,"needed":3,"cargo":4 if elite else 3,"straps":4 if elite else 3,"ice":[9,25,38],"beacons":[36,24,12],"vines":[],
 		"gravity":1 if rule==2 else 0,"tide_step":0,"turn":0,"tutorial":0,"armor":0,"hits":0,"interrupted":false,
 		"timed":path=="clock","timer":100.0,"bonus":0,"procs":[],"extra_rule":-1,
 		"guard":guard_for(path),"countered":false,"dealt":0,"lost_hp":0,"fight_waves":0},true)
@@ -206,9 +215,11 @@ func battle(path: String,save := true) -> void:
 		if s.route==0 and s.step==1: s.orders=[4]
 		else: s.orders=shuffled([0,1,2,3,4]).slice(0,3 if elite else 2)
 	if rule==3 and not practice:
-		s.ice=shuffled([8,10,12,16,18,22,24,26,30,32,36,38,40]).slice(0,7 if elite else 6)
+		s.ice=shuffled([8,10,12,16,18,22,24,26,30,32,36,38,40]).slice(0,11 if elite else 9)
 	if rule==5:
-		s.beacons=shuffled([8,12,18,22,26,30,36,40]).slice(0,3)
+		# five wicks to light in order, six at the last gate; a practice fight asks for two
+		s.needed=6 if elite else 5
+		s.beacons=shuffled([8,12,18,22,26,30,36,40]).slice(0,s.needed)
 	if practice:
 		s.needed=2
 		if objective=="ice":
@@ -224,6 +235,11 @@ func battle(path: String,save := true) -> void:
 	if path!="lesson" and s.next_guard>0:
 		s.armor+=s.next_guard
 		s.next_guard=0
+	if path!="lesson":
+		s.charge=mini(18,s.charge+s.get("next_charge",0))
+		s.hp=mini(max_hp(),s.hp+s.get("next_heal",0))
+		s.next_charge=0
+		s.next_heal=0
 	if path!="lesson" and 10 in s.relics:
 		var oil:=mini(18-s.charge,6)
 		s.charge+=oil
@@ -356,7 +372,7 @@ func apply_turn(waves: Array, used_tool: bool, target := -1) -> void:
 				if touches(hit,p) and s.progress-progress_before<2:
 					s.ice.erase(p)
 					s.progress+=1
-		if rule_on(5) and s.progress < s.needed and s.progress-progress_before<(2 if has_errand() else 1) and touches(hit,s.beacons[mini(s.progress,2)]):
+		if rule_on(5) and s.progress < s.needed and s.progress-progress_before<(2 if has_errand() else 1) and touches(hit,s.beacons[mini(s.progress,s.beacons.size()-1)]):
 			s.progress+=1
 			s.interrupted=true
 		for i in 5:
@@ -483,12 +499,17 @@ func retarget() -> void:
 	s.mark=board.rng.randi_range(7,41)
 	s.seal=(s.seal+1)%5
 
+# The third strike, the sixth and so on. A practice fight has none.
+func heavy_next() -> bool:
+	return not s.tutorial and not s.practice and s.hits%HEAVY_EVERY==HEAVY_EVERY-1
+
 func forecast_damage() -> int:
 	if s.tutorial or (s.practice and s.hits==0): return 0
 	var power:int=s.power
 	if rule_on(1): power+=s.vines.size()
 	if rule_on(4) and s.phase==2 and s.armor==0: power+=2
 	if rule_on(6) and s.phase==2: power+=s.hits%2*2
+	if heavy_next(): power=ceili(power*1.5)
 	if s.guard==Guards.ROOK and s.countered: power=maxi(0,power-3)
 	if s.guard==Guards.OWL and s.countered: return 0
 	return power
@@ -525,7 +546,14 @@ func strike() -> void:
 	if has_errand() and district()==6 and blocked==power and power>0: s.errand=1
 	s.hp-=power-blocked
 	s.lost_hp=s.get("lost_hp",0)+power-blocked
-	if rule_on(4) and power>blocked:
+	if s.hp<=0 and s.get("ember",false):
+		# The last ember: once between visits to the workshop a deadly strike leaves Mara standing.
+		s.ember=false
+		s.hp=1
+		s.charge=mini(18,s.charge+COST)
+		report.ember=true
+	if rule_on(4) and blocked*3<power:
+		# a strap holds while armour takes at least a third of the strike
 		s.cargo-=2 if s.phase==2 and blocked==0 else 1
 	if power>0:
 		var kept:=int((s.armor-blocked)/2) if 11 in s.relics else 0
@@ -544,7 +572,7 @@ func strike() -> void:
 	s.hits+=1
 	s.countered=false
 	s.clock_spent=false
-	s.intent=2 if s.phase==2 else 3
+	s.intent=(2 if s.phase==2 else 3)+int(heavy_next())
 	retarget()
 	if board.moves(true).is_empty():
 		board.shuffle_safe()
@@ -588,7 +616,7 @@ func win() -> void:
 	if s.order_paid: s.vouchers+=1
 	var amount:int=2 if s.elite else 1
 	if has_errand():
-		if district()==4 and s.cargo==3: s.errand=1
+		if district()==4 and s.cargo==s.get("straps",3): s.errand=1
 		if s.get("errand",0)>=errand_target(): amount+=2
 	s.bonus=2 if s.timed and s.timer>0 else 0
 	amount+=s.bonus
@@ -661,6 +689,7 @@ func after_victory() -> void:
 	elif s.step==4:
 		s.unlocked=maxi(s.unlocked,s.route+1)
 		s.screen="shop"
+		open_counter()
 		if rank_in_town()==2 and s.route<24:
 			var d:=district()
 			if d not in s.letters:
@@ -793,7 +822,32 @@ func repair() -> bool:
 	persist()
 	return true
 
+# Three customers come to the counter when a route is finished. One of them always pays in wax.
+func open_counter() -> void:
+	var wax_deal:=board.rng.randi_range(0,1)
+	var rest:=shuffled([1-wax_deal,2,3,4]).slice(0,2)
+	s.offers=[wax_deal]+rest
+	s.served=[]
+
+func offer_open(id:int) -> bool:
+	return id in s.get("offers",[]) and id not in s.get("served",[]) and s[OFFERS[id][0]]>=OFFERS[id][1]
+
+func trade(id:int) -> bool:
+	if s.screen!="shop" or not offer_open(id): return false
+	var deal:Array=OFFERS[id]
+	s[deal[0]]-=deal[1]
+	match str(deal[2]):
+		"wax": s.wax+=deal[3]
+		"guard": s.next_guard+=deal[3]
+		"charge": s.next_charge=s.get("next_charge",0)+deal[3]
+		"heal": s.next_heal=s.get("next_heal",0)+deal[3]
+	s.served.append(id)
+	persist()
+	return true
+
 func continue_road() -> void:
+	s.ember=true
+	s.offers=[]
 	s.route=s.unlocked
 	s.tool=s.selected_tool
 	s.branch=""

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://5fy2rmq4rstg"
-path="res://.godot/imported/Lora-SemiBold.ttf-0b0498a68b9b916605b928301bcfae33.fontdata"
+uid="uid://xfyhvcr2pp6l"
+path="res://.godot/imported/Literata.ttf-9945b0645ec674c3f166ff2338801819.fontdata"
 
 [deps]
 
-source_file="res://art/type/Lora-SemiBold.ttf"
-dest_files=["res://.godot/imported/Lora-SemiBold.ttf-0b0498a68b9b916605b928301bcfae33.fontdata"]
+source_file="res://art/type/Literata.ttf"
+dest_files=["res://.godot/imported/Literata.ttf-9945b0645ec674c3f166ff2338801819.fontdata"]
 
 [params]
 

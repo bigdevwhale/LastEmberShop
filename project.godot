@@ -15,7 +15,7 @@ config/name_localized={
 "en": "The Last Ember Shop",
 "ru": "Лавка последнего огня"
 }
-config/version="2.1.0"
+config/version="2.2.0"
 run/main_scene="res://game/main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="LastEmberShop"
@@ -35,7 +35,7 @@ window/handheld/orientation=1
 
 [gui]
 
-theme/custom_font="res://art/type/Lora-Regular.ttf"
+theme/custom_font="res://art/type/Literata.ttf"
 
 [rendering]
 

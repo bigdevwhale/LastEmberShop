@@ -22,9 +22,10 @@ var armor_before := -1
 var g := Caravan.new()
 var canvas: Control
 var H := 960.0
-const DISPLAY_FACE:Font=preload("res://art/type/Caveat-Bold.ttf")
-const SIGN_FACE:Font=preload("res://art/type/Caveat-SemiBold.ttf")
-const TEXT_FACE:Font=preload("res://art/type/Lora-Regular.ttf")
+const Fonts=preload("res://game/fonts.gd")
+var DISPLAY_FACE:Font=Fonts.display
+var SIGN_FACE:Font=Fonts.sign
+var TEXT_FACE:Font=Fonts.text
 var overlay := ""
 var rules_tab := 0
 var rules_item := 0
@@ -46,15 +47,21 @@ var tool_generation := 0
 var comic_down := Vector2.ZERO
 var sound_player := AudioStreamPlayer.new()
 var sounds := {}
+var music_player := AudioStreamPlayer.new()
+var music_now := ""
+var music_fade: Tween
 var timer_label: Label
 var bubble: Panel
 var bubble_text: Label
 var focus_active := true
 var tap_guard := 0
 var shop_tab := 0
+var counter_shown := -1
 var foe_portrait: Control
 var foe_fill: Panel
 var foe_track_w := 0.0
+# where matched tiles fly to, by colour: the foe, armour, health, the tool and the purse
+var fly_targets := {}
 var atlas = preload("res://art/atlas.png")
 var relic_atlas:Texture2D
 var delivery_art:Texture2D
@@ -70,6 +77,8 @@ func l(pair:Array) -> String:
 
 func _ready() -> void:
 	get_tree().quit_on_go_back=false
+	# detailed paintings are shown far smaller than they were painted; mipmaps keep them smooth
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if ResourceLoader.exists("res://art/road.png"): atlas_b=load("res://art/road.png")
 	relic_atlas=load("res://art/relics.webp")
 	delivery_art=load("res://art/delivery.webp")
@@ -77,11 +86,38 @@ func _ready() -> void:
 	# the first launch follows the phone's light or dark setting
 	if not S.get("theme_chosen",false): S.dark=DisplayServer.is_dark_mode()
 	add_child(sound_player)
+	add_child(music_player)
 	for cue in ["tap","match","charge","strike","win"]:
 		if ResourceLoader.exists("res://art/"+cue+".wav"):
 			sounds[cue]=load("res://art/"+cue+".wav")
 	resized.connect(on_resize)
 	render()
+
+# One quiet loop for the road and the shop, another for a fight. They cross over with a short fade.
+func update_music() -> void:
+	# nothing to hear without a display, and a playing stream holds resources when a test quits
+	if DisplayServer.get_name()=="headless": return
+	var want:=""
+	if S.get("music",true): want="battle" if S.screen=="battle" and not S.tutorial else "road"
+	if want==music_now: return
+	music_now=want
+	if music_fade: music_fade.kill()
+	music_fade=create_tween()
+	if music_player.playing: music_fade.tween_property(music_player,"volume_db",-50.0,0.45)
+	music_fade.tween_callback(func():
+		music_player.stop()
+		if want=="" or not ResourceLoader.exists("res://art/music_"+want+".ogg"): return
+		var stream:AudioStreamOggVorbis=load("res://art/music_"+want+".ogg")
+		stream.loop=true
+		music_player.stream=stream
+		music_player.volume_db=-50.0
+		music_player.play())
+	if want!="": music_fade.tween_property(music_player,"volume_db",-18.0 if want=="battle" else -16.0,0.9)
+
+func _exit_tree() -> void:
+	if music_fade: music_fade.kill()
+	music_player.stop()
+	music_player.stream=null
 
 func on_resize() -> void:
 	if not busy and not S.is_empty(): render.call_deferred()
@@ -95,9 +131,11 @@ func tone(key:String) -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focus_active=false
+		if what==NOTIFICATION_APPLICATION_PAUSED: music_player.stream_paused=true
 		if not S.is_empty(): g.persist()
 	elif what==NOTIFICATION_APPLICATION_RESUMED or what==NOTIFICATION_APPLICATION_FOCUS_IN:
 		focus_active=true
+		music_player.stream_paused=false
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST and not S.is_empty():
 		back()
 
@@ -165,11 +203,13 @@ func label(value:String,x:float,y:float,w:float,h:float,sz:int,col:=CREAM,title:
 	n.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var chosen:Font=face if face else (DISPLAY_FACE if title else TEXT_FACE)
 	n.add_theme_font_override("font",chosen)
-	# Caveat has a small x-height, so handwritten words are set larger
-	if chosen==DISPLAY_FACE or chosen==SIGN_FACE: sz=roundi(sz*1.28)
+	# each face is set at its own scale so the pairs read at the same size
+	if chosen==DISPLAY_FACE or chosen==SIGN_FACE: sz=roundi(sz*Fonts.scale)
+	elif chosen==TEXT_FACE: sz=roundi(sz*Fonts.text_scale)
 	n.add_theme_font_size_override("font_size",sz)
 	n.add_theme_color_override("font_color",Pal.tc(col))
-	n.add_theme_constant_override("line_spacing",0)
+	# Literata has a tall line box; wrapped body text is set a little tighter
+	n.add_theme_constant_override("line_spacing",-4 if chosen==TEXT_FACE else 0)
 	n.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	n.horizontal_alignment=align
 	n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -192,7 +232,7 @@ func button(value:String,x:float,y:float,w:float,h:float,action:Callable,primary
 	n.focus_mode=Control.FOCUS_NONE
 	n.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	n.add_theme_font_override("font",SIGN_FACE)
-	n.add_theme_font_size_override("font_size",roundi(sz*1.28))
+	n.add_theme_font_size_override("font_size",roundi(sz*Fonts.button_scale))
 	# paper cards outlined in ink; the main action gets an ochre watercolour wash
 	var bg:=Color("#e8c690") if primary else Color("#f8f1e3")
 	var fg:=CREAM
@@ -290,7 +330,7 @@ func room(index:int,name:String,location:String,bottom:float,emblem:String,can_p
 	label(location,60,17,309,41,17,Color("#3f2e22"))
 	if can_pause: button("Ⅱ",462,13,60,52,func():overlay="pause";render(),false,22)
 	var font_size:=38
-	while font_size>25 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(font_size*1.28)).x>486:
+	while font_size>25 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(font_size*Fonts.scale)).x>486:
 		font_size-=1
 	label(name,25,bottom-69,490,62,font_size,CREAM,true)
 	plate(7,bottom-9,526,4,Color("#a88257"))
@@ -324,6 +364,7 @@ func render() -> void:
 		remove_child(canvas)
 		canvas.queue_free()
 	Pal.dark=S.get("dark",false)
+	update_music()
 	field=null
 	foe_portrait=null
 	foe_fill=null
@@ -417,8 +458,8 @@ func comic(id:int,page:int,reading:bool) -> void:
 	if id==-1 and not first:
 		title=[ "",t("Мара","Mara"),t("За закрытыми воротами","Behind the gate"),t("Детский фонарь","The child’s lantern")][page]
 	var heading:=label(title,28,76,487,145 if first else 82,48 if first else 35,Color("#37281e"),true)
-	heading.add_theme_color_override("font_shadow_color",Pal.tc(Color("#dce5e8")))
-	heading.add_theme_constant_override("shadow_offset_y",3)
+	heading.add_theme_color_override("font_outline_color",Pal.tc(Color("#f3ead9")))
+	heading.add_theme_constant_override("outline_size",14 if first else 10)
 	if S.fx: fireflies(Rect2(24,paper_y*0.56,490,paper_y*0.38))
 	stamp("page",0,paper_y-3,540,151)
 	label(str(f[1+S.lang]),28,paper_y+7,484,129,24,CREAM)
@@ -471,7 +512,7 @@ func goal_text() -> String:
 		"lantern": return t("Доведи фонарь до нижнего ряда","Bring the lantern to the bottom")
 		"ice": return t("Расколи оставшийся лёд (%d)","Break the remaining ice (%d)")%S.ice.size()+boss_goal()
 		"beacon": return t("Зажги маяки","Light the wicks")+" · %d/%d"%[S.progress,S.needed]+boss_goal()
-		"cargo": return t("Пройди с почтой · ремней %d/3","Get the mail through · straps %d/3")%S.cargo
+		"cargo": return t("Пройди с почтой · ремней %d/%d","Get the mail through · straps %d/%d")%[S.cargo,S.get("straps",3)]
 		"survive": return t("Переживи удары","Survive strikes")+" · %d/%d"%[mini(S.hits,S.needed),S.needed]+boss_goal()
 		_: return fight_goal()
 
@@ -521,10 +562,11 @@ func intent_text() -> String:
 func battle_view() -> void:
 	var d:=g.district()
 	var tut:bool=S.tutorial>0
-	var by:float=192+(H-960)*0.37
-	var top:=by+54
+	var by:float=192+(H-960)*0.55
+	var top:=by+62
 	var id:int=(3 if S.tutorial==1 else 30) if tut else foe_art(S.guard,S.chief)
-	var pw:=minf(238,by+9)
+	var pw:=minf(300,by+9)
+	fly_targets={0:Vector2(pw*0.5,by*0.55)}
 	plate(0,0,540,by,Color("#dde6e9"))
 	foe_portrait=art(id,0,0,pw,by,false)
 	foe_portrait.pivot_offset=Vector2(pw*0.5,by*0.8)
@@ -541,12 +583,20 @@ func battle_view() -> void:
 	button("Ⅱ",466,8,56,48,func(): overlay="pause";render(),false,22)
 	var tx:=pw+1
 	var tw:=524-tx
-	var attack_y:=by-79
+	# on a tall screen the card under the name is deeper, and long words wrap instead of shrinking
+	var roomy:bool=by>=250
+	var card_h:=98.0 if roomy else 70.0
+	var attack_y:=by-card_h-9
 	var name:=t("Детский фонарь","The child’s lantern") if tut else foe_name(S.guard,S.chief)
 	var name_size:=35
-	while name_size>18 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(name_size*1.28)).x>tw-4:
+	var longest:=name
+	if roomy:
+		longest=""
+		for word in name.split(" "):
+			if word.length()>longest.length(): longest=word
+	while name_size>18 and DISPLAY_FACE.get_string_size(longest,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(name_size*Fonts.scale)).x>tw-4:
 		name_size-=1
-	label(name,tx,42,tw-4,attack_y-77,name_size,CREAM,true)
+	label(name,tx,42 if not roomy else 50,tw-4,attack_y-(77 if not roomy else 90),name_size,CREAM,true)
 	if not tut:
 		var ratio:=clampf(float(S.enemy)/S.max_enemy,0,1)
 		plate(tx,attack_y-11,tw,8,Color("#f5efe5"))
@@ -558,50 +608,57 @@ func battle_view() -> void:
 		label(t("Первые шаги","First steps")+"   %d/3"%S.tutorial,tx,attack_y-37,tw,28,18,GOLD)
 	var damage:=g.forecast_damage()
 	var warning:=Color("#e3bab5") if S.intent==1 and not tut else Color("#f5f0e7")
-	plate(tx-7,attack_y,tw+7,70,warning,Color("#a67959"),6)
+	var heavy:bool=not tut and g.heavy_next()
+	plate(tx-7,attack_y,tw+7,card_h,warning,Color("#a8432f") if heavy else Color("#a67959"),6,2 if heavy else 1)
 	if tut: stamp("flame",tx+1,attack_y+17,28,30,Color("#885720"))
 	if tut:
 		var lines:=[t("Нужна искра","A spark will do"),t("Фитиль горит!","It’s burning!"),t("Капли для щипцов","Drops for the tongs")]
-		label(lines[S.tutorial-1],tx+38,attack_y+2,tw-45,64,22,CREAM,true)
+		label(lines[S.tutorial-1],tx+38,attack_y+2,tw-45,card_h-6,22,CREAM,true)
 	else:
 		var intent:=t("Пробный замах","A practice swing") if S.practice and S.hits==0 else intent_text()
 		var intent_size:=23
-		while intent_size>15 and SIGN_FACE.get_string_size(intent,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(intent_size*1.28)).x>tw-73: intent_size-=1
-		label(intent,tx+5,attack_y+3,tw-69,33,intent_size,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
-		plate(tx+tw-62,attack_y+10,1,49,Color("#9e7e61"))
-		stamp("strike",tx+tw-54,attack_y+10,21,22,Color("#885720"))
-		label(str(damage),tx+tw-36,attack_y+2,33,36,26,CREAM,false,HORIZONTAL_ALIGNMENT_CENTER,SIGN_FACE)
-		label(t("Урон","Damage"),tx+tw-62,attack_y+36,59,25,15,Color("#402f23"),false,HORIZONTAL_ALIGNMENT_CENTER)
-		var threat:=t("Удар после твоего хода","Strikes after your move") if S.intent==1 else turn_phrase(S.intent)
-		var warning_label:=label(threat,tx+6,attack_y+35,tw-70,30,19,Color("#3f2e22"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		while not roomy and intent_size>15 and SIGN_FACE.get_string_size(intent,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(intent_size*Fonts.scale)).x>tw-(91 if heavy else 73): intent_size-=1
+		# the word "heavy" needs a wider column than the word "damage"
+		var col:=84.0 if heavy else 70.0
+		label(intent,tx+5,attack_y+3,tw-col-7,card_h-37,intent_size,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		plate(tx+tw-col,attack_y+10,1,card_h-21,Color("#9e7e61"))
+		var dy:=(card_h-70)*0.5
+		var mid:=tx+tw-col*0.5
+		stamp("strike",mid-27,attack_y+10+dy,21,22,COPPER if heavy else Color("#885720"))
+		label(str(damage),mid-5,attack_y+2+dy,33,36,26,COPPER if heavy else CREAM,false,HORIZONTAL_ALIGNMENT_CENTER,SIGN_FACE)
+		label(t("Тяжёлый","Heavy") if heavy else t("Урон","Damage"),tx+tw-col+2,attack_y+36+dy,col-5,25,15,COPPER if heavy else Color("#402f23"),false,HORIZONTAL_ALIGNMENT_CENTER)
+		var threat:=t("Бьёт после хода","Strikes next turn") if S.intent==1 else turn_phrase(S.intent)
+		var threat_size:=19
+		while threat_size>13 and SIGN_FACE.get_string_size(threat,HORIZONTAL_ALIGNMENT_LEFT,-1,threat_size).x>tw-col-12: threat_size-=1
+		var warning_label:=label(threat,tx+6,attack_y+card_h-35,tw-col-8,30,threat_size,Color("#3f2e22"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 		if S.intent==1 and S.fx:
 			var pulse:=warning_label.create_tween().set_loops()
 			pulse.tween_property(warning_label,"modulate",Color("#ffb286"),0.55)
 			pulse.tween_property(warning_label,"modulate",Color.WHITE,0.65)
-	plate(0,by,540,48,Color("#f5f0e7"),Color("#ab8654"),2)
+	plate(0,by,540,56,Color("#f5f0e7"),Color("#ab8654"),2)
 	var has_order:bool=not S.orders.is_empty()
-	stamp("flame",19,by+10,25,27)
-	label(goal_text(),54,by+1,395 if S.timed else 460,25 if has_order else 46,19 if has_order else 20,Color("#3a2b1f"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+	stamp("flame",19,by+14,25,27)
+	label(goal_text(),54,by+2,395 if S.timed else 460,27 if has_order else 52,19 if has_order else 21,Color("#3a2b1f"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 	if has_order:
-		label(t("По желанию","Optional order"),54,by+24,117,22,15,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		label(t("Заказ","Order"),54,by+27,62,26,17,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 		for i in S.orders.size():
-			var piece:=token(S.orders[i],173+i*24,by+24,22)
+			var piece:=token(S.orders[i],118+i*30,by+26,27)
 			if i<S.orders_done: piece.modulate=Color("#829087")
 			elif i>S.orders_done: piece.modulate=Color(1,1,1,0.4)
-			if i==S.orders_done: plate(174+i*24,by+45,20,2,GOLD)
-		var payout_x:float=181+S.orders.size()*24
+			if i==S.orders_done: plate(120+i*30,by+52,23,2,GOLD)
+		var payout_x:float=126+S.orders.size()*30
 		var payout:=t("→ талон в кузницу","→ forge voucher") if S.orders_done<S.orders.size() else t("✓ Талон за победу","✓ Voucher on victory")
-		label(payout,payout_x,by+24,(450 if S.timed else 519)-payout_x,22,15,GOLD,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		label(payout,payout_x,by+27,(450 if S.timed else 519)-payout_x,26,17,GOLD,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 		var order_tip:=Button.new()
 		order_tip.flat=true
 		order_tip.focus_mode=Control.FOCUS_NONE
 		order_tip.accessibility_name=t("Как выполнить заказ кузнеца","How to fill the smith’s order")
 		for state in ["normal","hover","pressed"]: order_tip.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		pos(order_tip,16,by,433 if S.timed else 508,48)
+		pos(order_tip,16,by,433 if S.timed else 508,56)
 		order_tip.pressed.connect(func():
 			if not busy: hint(t("Собирай тройки по порядку. За готовый заказ кузнец даст одну вещь даром.","Match the colours in order. Finish the order and win a free item at the forge.")))
 	if S.timed:
-		timer_label=label(t("%d с","%d s")%ceili(S.timer),457,by+1,62,46,17,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		timer_label=label(t("%d с","%d s")%ceili(S.timer),457,by+1,62,54,17,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	plate(15,top-5,510,510,Color("#f6f2ea"),GOLD,6,2)
 	field=Field.new()
 	field.game=g
@@ -621,7 +678,18 @@ func battle_view() -> void:
 	art(0,20,foot+5,64,65,false)
 	stamp("heart",95,foot+9,24,24,Color("#a64330"))
 	label(t("Мара","Mara"),125,foot+3,75,31,20,CREAM,true)
-	label("%d / %d"%[S.hp,g.max_hp()],196,foot+4,85,31,19,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	label("%d / %d"%[S.hp,g.max_hp()],186,foot+4,70,31,19,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	var ember_lit:bool=S.get("ember",false)
+	var ember:=stamp("flame",262,foot+8,20,23,COPPER if ember_lit else Color("#cdc3b0"))
+	if ember_lit and S.fx and not tut:
+		ember.pivot_offset=Vector2(10,20)
+		var glow:=ember.create_tween().set_loops()
+		glow.tween_property(ember,"scale",Vector2(1.12,1.18),0.9).set_trans(Tween.TRANS_SINE)
+		glow.tween_property(ember,"scale",Vector2.ONE,0.9).set_trans(Tween.TRANS_SINE)
+	fly_targets[1]=Vector2(324,foot+38)
+	fly_targets[2]=Vector2(107,foot+21)
+	fly_targets[3]=Vector2(48,H-42)
+	fly_targets[4]=Vector2(446,foot+35)
 	var bar_x:=98.0
 	var bar_w:=183.0
 	plate(bar_x,foot+40,bar_w,16,Color("#f5f0e6"),Color("#a2745d"),3)
@@ -692,11 +760,12 @@ func battle_view() -> void:
 			if outcome.get("win",false): msg=t("Этим ходом победишь! ","This wins the fight! ")+msg
 			if g.rule_on(0) and tool_target==S.mark: msg+=t(" · звон сорван"," · bell silenced")
 			if forecast.breaks_tell: msg=l(Guards.COUNTERS[S.guard])+" · "+msg
+	elif not tut and g.heavy_next() and S.intent<=2 and g.forecast_damage()>S.armor: msg=t("Идёт тяжёлый удар: он в полтора раза сильнее. Собирай щиты.","A heavy strike is coming, half as strong again. Gather shields.")
 	elif S.guard>=0 and not S.countered: msg=l(Guards.HINTS[S.guard])
 	elif not S.get("procs",[]).is_empty(): msg="✦ "+l(Road.RELICS[S.procs.back()][0])
 	elif tut: msg=t("Проведи по отмеченным фишкам или коснись их по очереди.","Swipe or tap the two outlined tiles")
 	elif S.get("extra_rule",-1)>=0: msg=t("Второе правило · ","Second rule · ")+intent_for_extra()
-	elif g.has_errand(): msg=l(Road.ERRANDS[d])+"  %d/%d"%[int(S.cargo==3) if d==4 else S.get("errand",0),g.errand_target()]
+	elif g.has_errand(): msg=l(Road.ERRANDS[d])+"  %d/%d"%[int(S.cargo==S.get("straps",3)) if d==4 else S.get("errand",0),g.errand_target()]
 	elif S.chief and S.phase==2: msg=l(Road.PHASES[d])
 	else: msg=l(Road.RULES[d])
 	var hint_space:=H-71-foot-77
@@ -705,10 +774,12 @@ func battle_view() -> void:
 		relic_strip(strip_top+4)
 		strip_top+=52
 		hint_space-=52
-	var hint_h:=clampf(hint_space,41,71)
+	var hint_h:=clampf(hint_space-2,44,92)
 	var hint_y:=strip_top+maxf(0,(hint_space-hint_h)*0.45)
-	plate(23,hint_y+5,3,hint_h-10,Color("#a88557"))
-	tooltip=label(msg,36,hint_y,474,hint_h,18,Color("#3c2c20"))
+	# Mara's note: a slip of paper with a pen rule down the side
+	plate(16,hint_y,508,hint_h,Color("#f8f1e3"),Color("#c9b592"),6,1)
+	plate(25,hint_y+7,3,hint_h-14,Color("#a88557"))
+	tooltip=label(msg,38,hint_y,474,hint_h,19,Color("#3c2c20"))
 	hint_box=Vector2(474,hint_h)
 	var vitals:=Button.new()
 	vitals.flat=true
@@ -721,6 +792,16 @@ func battle_view() -> void:
 		if tut: hint(t("Щиты защищают от ближайшего удара. Листья залечивают раны.","Shields block the next strike. Leaves heal Mara."))
 		elif damage<=S.armor: hint(t("Брони хватит. Следующий удар не отнимет здоровья.","Your armour will absorb the next strike."))
 		else: hint(t("Щиты примут %d урона. Мара потеряет %d здоровья.","Armour will absorb %d damage. Mara will lose %d health.")%[mini(damage,S.armor),damage-S.armor]))
+	var ember_tip:=Button.new()
+	ember_tip.flat=true
+	ember_tip.focus_mode=Control.FOCUS_NONE
+	ember_tip.accessibility_name=t("Последний уголёк","The last ember")
+	for style in ["normal","hover","pressed"]: ember_tip.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+	pos(ember_tip,252,foot,42,38)
+	ember_tip.pressed.connect(func():
+		if busy: return
+		if S.get("ember",false): hint(t("Последний уголёк. Смертельный удар оставит Маре 1 здоровье и зарядит инструмент. Один раз до возвращения в лавку.","The last ember. A deadly strike leaves Mara on 1 health and charges the tool. Once until you return to the shop."))
+		else: hint(t("Последний уголёк погас. Следующий смертельный удар закончит забег.","The last ember is spent. The next deadly strike ends the run.")))
 
 # Relics on the road, lit up when they fired on the last move. Tap one to read it.
 func relic_strip(y:float) -> void:
@@ -865,6 +946,7 @@ func animate_resolution(view) -> void:
 			sound_player.pitch_scale=1.0+0.08*mini(chain,6)
 			tone("match")
 			chain+=1
+			fly_tiles(view,f)
 		await view.run_frame(f,0.13 if f.type=="match" else 0.16)
 	sound_player.pitch_scale=1.0
 	hit_foe(int(g.report.get("dealt",0)))
@@ -892,6 +974,9 @@ func animate_resolution(view) -> void:
 			shake.tween_property(view,"position",base,0.06)
 			Input.vibrate_handheld(90)
 		await feedback(text_hit,Color("#3e2d21"))
+		if g.report.get("ember",false):
+			tone("win")
+			await feedback(t("Последний уголёк! Мара устояла","The last ember! Mara holds on"),COPPER,0.9)
 		if g.report.get("stolen",0)>0: await feedback(t("Сорока унесла монеты: %d","Coins stolen: %d")%g.report.stolen,GOLD)
 		if g.report.get("drained",0)>0: await feedback(t("Жаба выпила заряд: %d","Charge drained: %d")%g.report.drained,Color("#277581"))
 	if g.report.get("phase",false) and S.screen=="battle": await feedback(t("Вторая фаза","Second phase"),GOLD)
@@ -900,6 +985,28 @@ func animate_resolution(view) -> void:
 	if S.screen=="victory": tone("win")
 	elif S.get("intent",0)==1: tone("strike")
 	render()
+
+# Matched tiles fly to what they feed: coals to the foe, shields to armour, leaves to health.
+func fly_tiles(view,frame:Dictionary) -> void:
+	if not S.fx or fly_targets.is_empty(): return
+	var sent:=0
+	for p in frame.hit:
+		var value:int=frame.tiles[p]
+		if value<0 or value>=25: continue
+		var color:int=value%5
+		if not fly_targets.has(color): continue
+		sent+=1
+		if sent>10: break
+		var start:Vector2=view.position+view.center(p)
+		var piece:=token(color,start.x-18,start.y-18,36)
+		piece.pivot_offset=Vector2(18,18)
+		piece.modulate.a=0.0
+		var flight:=piece.create_tween()
+		flight.tween_interval(0.07+0.02*(sent%5))
+		flight.tween_property(piece,"modulate:a",0.95,0.04)
+		flight.tween_property(piece,"position",(fly_targets[color] as Vector2)-Vector2(18,18),0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		flight.parallel().tween_property(piece,"scale",Vector2.ONE*0.45,0.36)
+		flight.tween_callback(piece.queue_free)
 
 # The foe's bar drains, the portrait flinches and the damage floats up beside the name.
 func hit_foe(amount:int) -> void:
@@ -926,12 +1033,12 @@ func hit_foe(amount:int) -> void:
 	else:
 		pop.create_tween().tween_property(pop,"modulate:a",0.0,0.6).set_delay(0.4)
 
-func feedback(words:String,tint:Color) -> void:
+func feedback(words:String,tint:Color,hold:=0.39) -> void:
 	if not is_instance_valid(field): return
 	var y:float=field.position.y-54
 	var panel:=plate(21,y,498,46,DEEP,tint,4,2)
 	var msg:=label(words,25,y+1,490,44,19,tint,true,HORIZONTAL_ALIGNMENT_CENTER)
-	await get_tree().create_timer(0.39).timeout
+	await get_tree().create_timer(hold).timeout
 	if is_instance_valid(panel): panel.queue_free()
 	if is_instance_valid(msg): msg.queue_free()
 
@@ -973,7 +1080,7 @@ func path_info(path:String) -> Array:
 func row_card(idx:int,name:String,detail:String,y:float,action:Callable,active:=true) -> void:
 	var b:=button("",24,y,492,94,action)
 	b.disabled=not active
-	if not active: b.add_theme_stylebox_override("disabled",skin(DEEP,TEAL,6,2))
+	if not active: b.add_theme_stylebox_override("disabled",skin(Color("#efe6d4"),Color("#c9b592"),6,1))
 	b.accessibility_name=name
 	var icon:=art(idx,34,y+10,73,73,false)
 	round_glass(icon)
@@ -990,27 +1097,49 @@ func atlas_screen() -> void:
 	var targets:Array[Vector2]=[]
 	for i in choices.size():
 		var px:float=270 if choices.size()==1 else lerpf(89,393,float(i)/(choices.size()-1))
-		var target:=Vector2(px,90+(y-196)*(0.27 if i%2==0 else 0.11))
+		var target:=Vector2(px,104+(y-196)*(0.27 if i%2==0 else 0.11))
 		targets.append(target)
 		var path:=Curve2D.new()
 		path.add_point(origin,Vector2.ZERO,Vector2(0,-(origin.y-target.y)*0.63))
 		path.add_point(target,Vector2(0,(origin.y-target.y)*0.48))
-		for outline in [true,false]:
-			var line:=Line2D.new()
-			line.points=path.get_baked_points()
-			line.width=8 if outline else 3.5
-			line.default_color=Pal.tc(Color("#f5f0e6") if outline else Color("#886b20"))
-			line.antialiased=true
-			canvas.add_child(line)
+		# the route is inked onto the map by hand: a pale halo and a dashed pen line
+		var points:=path.get_baked_points()
+		var halo:=Line2D.new()
+		halo.points=points
+		halo.width=9
+		halo.default_color=Pal.tc(Color(0.96,0.94,0.9,0.5))
+		halo.antialiased=true
+		halo.joint_mode=Line2D.LINE_JOINT_ROUND
+		canvas.add_child(halo)
+		var travelled:=0.0
+		var dash:=PackedVector2Array()
+		for k in range(1,points.size()+1):
+			var inked:bool=k<points.size() and fmod(travelled,19.0)<11.0
+			if inked:
+				if dash.is_empty(): dash.append(points[k-1])
+				dash.append(points[k])
+			elif dash.size()>1:
+				var stroke:=Line2D.new()
+				stroke.points=dash
+				stroke.width=3.4
+				stroke.default_color=Pal.tc(Color("#4a3423"))
+				stroke.antialiased=true
+				stroke.begin_cap_mode=Line2D.LINE_CAP_ROUND
+				stroke.end_cap_mode=Line2D.LINE_CAP_ROUND
+				canvas.add_child(stroke)
+				dash=PackedVector2Array()
+			else: dash=PackedVector2Array()
+			if k<points.size(): travelled+=points[k-1].distance_to(points[k])
 	plate(origin.x-7,origin.y-7,14,14,Color("#3f2e22"),Color("#f7f3eb"),7,2)
 	for i in choices.size():
 		var path:String=choices[i]
 		var details:=path_info(path)
 		var at:=targets[i]
-		var pin:=button(" ",at.x-28,at.y-28,56,56,func():choose_path(path),true)
+		var pin:=button(" ",at.x-38,at.y-38,76,76,func():choose_path(path),true)
+		pin.decoration=false
 		pin.tooltip_text=details[1]
 		pin.accessibility_name=details[1]
-		var cameo:=art(details[0],at.x-22,at.y-22,44,44,false)
+		var cameo:=art(details[0],at.x-31,at.y-31,62,62,false)
 		if pin.disabled: cameo.modulate=Color(1,1,1,0.45)
 		round_glass(cameo)
 	label(l(Road.TOWNS[g.district()]),31,y+20,339,41,26,CREAM,true)
@@ -1163,7 +1292,7 @@ func rewards() -> void:
 
 func result_screen() -> void:
 	var won:bool=S.screen=="victory"
-	var ah:=minf(612,H-456)
+	var ah:=minf(700,H-456)
 	var bakery:bool=won and S.route==0 and S.step==1
 	var scene_id:=13
 	var heading:=t("Фитиль погас","A wick gone dark")
@@ -1250,9 +1379,9 @@ func fight_summary(y:float) -> void:
 	var cells:=[[t("Урон","Dealt"),str(S.get("dealt",0))],[t("Ударов","Strikes"),str(S.get("hits",0))],[t("Потеряно","Health lost"),str(S.get("lost_hp",0))],[t("Каскад","Best chain"),"×%d"%maxi(1,S.get("fight_waves",1))]]
 	for i in 4:
 		var x:=26+i*123
-		plate(x,y,115,44,Color("#e1e8eb"),Color("#f8f4ed"),6)
-		label(cells[i][0],x+8,y,100,22,14,MUTED)
-		label(cells[i][1],x+8,y+19,100,25,20,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		plate(x,y-3,115,50,Color("#e1e8eb"),Color("#f8f4ed"),6)
+		label(cells[i][0],x+8,y-2,104,24,16,MUTED)
+		label(cells[i][1],x+8,y+20,100,26,21,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 
 func defeat_advice() -> String:
 	if S.objective=="cargo" and S.cargo<=0: return t("Совет: держи щиты к удару — груз рвётся только от пробитой брони.","Tip: keep shields up before each strike. Straps only break when armour fails.")
@@ -1280,12 +1409,22 @@ func workshop() -> void:
 		var lamp:=token(5,236+i*35,y+16,34)
 		if i>=S.letters.size(): lamp.modulate=Color(1,1,1,0.35)
 	var tabs:=[t("Инструменты","Tools"),t("Улучшения","Upgrades")]
-	for i in 2:
-		var tab:=button(tabs[i],24+i*248,y+66,244,48,func():shop_tab=i;render(),shop_tab==i,20)
+	var trading:bool=not S.get("offers",[]).is_empty()
+	if trading:
+		tabs.append(t("Прилавок","Counter"))
+		# customers are waiting: show them first, once
+		if counter_shown!=S.unlocked:
+			counter_shown=S.unlocked
+			shop_tab=2
+	elif shop_tab==2: shop_tab=0
+	var tab_w:=(492.0-4*(tabs.size()-1))/tabs.size()
+	for i in tabs.size():
+		var tab:=button(tabs[i],24+i*(tab_w+4),y+66,tab_w,48,func():shop_tab=i;render(),shop_tab==i,20 if tabs.size()==2 else 18)
 		tab.decoration=false
 	var top:=y+126
 	if shop_tab==0: workshop_tools(top)
-	else: workshop_upgrades(top)
+	elif shop_tab==1: workshop_upgrades(top)
+	else: workshop_counter(top)
 	var buttons_top:=H-(170.0 if S.run_active else 100.0)
 	label(t("Фонари под навесом: %d из 8. Каждый — город, где снова горит огонь.","Lanterns on the awning: %d of 8. One for every town with its fire back.")%S.letters.size(),30,buttons_top-58,478,52,17,MUTED)
 	if S.run_active: button(t("Ехать дальше с этими реликвиями","Travel on with these relics"),24,H-162,492,57,func():g.continue_road();render())
@@ -1298,20 +1437,54 @@ func workshop_tools(y:float) -> void:
 	else: label(t("Все инструменты в порядке.","All tools are in working order."),30,y,478,60,21,CREAM)
 	var shelf:=y+104
 	label(t("Что взять в дорогу?","Tool for the next run"),26,shelf,488,36,22,CREAM,true)
+	# the shelf grows with the screen: taller pictures, then a note about the chosen tool
+	var floor_y:=H-(170.0 if S.run_active else 100.0)-64
+	var spare:=maxf(0,floor_y-(shelf+40+121)-(58 if S.repairs>=3 else 0))
+	var card_h:=121+minf(spare,110.0)
 	for i in 3:
 		var x:=25+i*166
 		var unlocked:bool=i<=S.repairs
-		var b:=button(" ",x,shelf+40,158,121,func():S.selected_tool=i;g.persist();render(),S.selected_tool==i)
+		var b:=button(" ",x,shelf+40,158,card_h,func():S.selected_tool=i;g.persist();render(),S.selected_tool==i)
 		b.accessibility_name=l(Road.TOOLS[i])
 		b.disabled=not unlocked
-		var tool_image:=art(28+i,x+9,shelf+47,140,68,false)
-		if not unlocked: tool_image.modulate=Color(1,1,1,0.45)
+		b.add_theme_stylebox_override("disabled",skin(Color("#efe6d4"),Color("#c9b592"),9,1))
+		var tool_image:=art(28+i,x+9,shelf+47,140,card_h-53,false)
+		if not unlocked: tool_image.modulate=Color(1,1,1,0.4)
 		var words:=l(Road.TOOLS[i]) if unlocked else t("Нужен ремонт","Needs repair")
-		label(words,x+5,shelf+116,148,37,17,CREAM if unlocked else MUTED,false,HORIZONTAL_ALIGNMENT_CENTER)
+		label(words,x+5,shelf+35+card_h-40,148,37,17,CREAM if unlocked else MUTED,false,HORIZONTAL_ALIGNMENT_CENTER)
+	var below:=shelf+40+card_h+8
 	if S.repairs>=3:
 		var kits:=[-1,0,2,4,6]
 		var kit_names:=[t("Без набора","No kit"),t("Ответный удар","Riposte"),t("Стеклодув","Glassblower"),t("Жар","Wildfire"),t("Механик","Mechanic")]
-		button(t("Набор: ","Kit: ")+kit_names[kits.find(S.kit)]+"  ›",24,shelf+170,492,50,func():S.kit=kits[(kits.find(S.kit)+1)%kits.size()];g.persist();render())
+		button(t("Набор: ","Kit: ")+kit_names[kits.find(S.kit)]+"  ›",24,below,492,50,func():S.kit=kits[(kits.find(S.kit)+1)%kits.size()];g.persist();render())
+		below+=58
+	if floor_y-below>=62:
+		var note_h:=minf(84,floor_y-below-4)
+		plate(24,below,492,note_h,Color("#f8f1e3"),Color("#c9b592"),6,1)
+		plate(33,below+7,3,note_h-14,Color("#a88557"))
+		label(l(Road.TOOLS[S.selected_tool])+" · "+l(Road.TOOL_HELP[S.selected_tool]),46,below,460,note_h,18,Color("#3c2c20"))
+
+# Townsfolk come to the counter once their fire is back. Each deal can be struck once.
+func workshop_counter(y:float) -> void:
+	var names:=[[t("Свечник","The chandler"),t("воск: +1","wax: +1")],[t("Пасечница","The beekeeper"),t("воск: +2","wax: +2")],
+		[t("Кузнец подобьёт панцирь","The smith lines the shell"),t("+6 брони в первом бою","6 armour in your first fight")],
+		[t("Маслёнщик зальёт лампы","The oilman fills the lamps"),t("+6 заряда в первом бою","6 charge in your first fight")],
+		[t("Травница соберёт аптечку","The herbalist packs a remedy"),t("+8 здоровья перед первым боем","8 health before your first fight")]]
+	var pictures:=[27,27,15,29,19]
+	stamp("coin",32,y+4,26,26)
+	label(t("В кошеле · %d","In your purse · %d")%S.money,68,y-4,300,42,21,GOLD,true)
+	label(t("В городе снова огонь. У прилавка трое.","The town has its fire back. Three have come to the counter."),30,y+34,478,30,17,MUTED)
+	var cy:=y+70
+	for id in S.offers:
+		var deal:Array=Caravan.OFFERS[id]
+		var served:bool=id in S.served
+		var price:=t("%d монет","%d coins")%deal[1]
+		var detail:String=t("Сделка состоялась","Deal struck")+"  ✓" if served else price+"  →  "+str(names[id][1])
+		row_card(pictures[id],names[id][0],detail,cy,func():
+			if g.trade(id): tone("win")
+			render(),g.offer_open(id))
+		cy+=101
+	label(t("Монеты не переходят в новый забег. Потрать их здесь.","Coins do not carry into a new run. Spend them here."),30,cy,478,30,16,MUTED)
 
 func workshop_upgrades(y:float) -> void:
 	var names:={"hull":[t("Крепкий панцирь","Sturdy shell"),t("+4 к здоровью Мары","+4 to Mara’s health")],
@@ -1372,10 +1545,10 @@ func camp_link(words:String,detail:String,icon:int,y:float,action:Callable) -> v
 	label(detail,122,y+41,326,29,17,Color("#423124"))
 	label("›",465,y+3,35,70,33,GOLD,false,HORIZONTAL_ALIGNMENT_CENTER)
 
-func camp_toggle(words:String,key:String,y:float) -> void:
+func camp_toggle(words:String,key:String,y:float,x:=30.0,w:=480.0) -> void:
 	var row:=preload("res://game/camp_switch.gd").new()
 	row.toggle_mode=true
-	row.button_pressed=S[key]
+	row.button_pressed=S.get(key,true)
 	row.text=words
 	row.focus_mode=Control.FOCUS_NONE
 	row.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -1393,8 +1566,8 @@ func camp_toggle(words:String,key:String,y:float) -> void:
 		g.persist()
 		tone("tap")
 		render())
-	pos(row,30,y,480,55)
-	plate(37,y+55,466,1,Color("#f6f2e9"))
+	pos(row,x,y,w,55)
+	plate(x+7,y+55,w-14,1,Color("#f6f2e9"))
 
 func pause_screen() -> void:
 	var fighting:bool=S.screen=="battle"
@@ -1413,7 +1586,8 @@ func pause_screen() -> void:
 	if fighting:
 		camp_link(t("Памятка Мары","Mara’s field guide"),l(Road.TOWNS[g.district()]),14,controls,func():open_rules("pause"))
 		controls+=94
-	camp_toggle(t("Звук","Sound"),"sound",controls)
+	camp_toggle(t("Звук","Sound"),"sound",controls,30,232)
+	camp_toggle(t("Музыка","Music"),"music",controls,278,232)
 	camp_toggle(t("Тряска и вспышки","Shake and flashes"),"fx",controls+57)
 	camp_toggle(t("Тёмная тема","Dark theme"),"dark",controls+114)
 	controls+=57
@@ -1587,7 +1761,7 @@ func guide_enemy(y:float) -> void:
 	plate(29,y+26,482,139,Color("#f5efe5"),Color("#97643f"),14,2)
 	stamp("strike",45,y+46,41,43,Color("#885020"))
 	label(intent_text(),104,y+37,383,56,26,CREAM,true)
-	label(turn_phrase(S.intent)+t("   ·   Урон %d","   ·   %d damage")%g.forecast_damage(),104,y+102,382,47,21,GOLD)
+	label(turn_phrase(S.intent)+t("   ·   Урон %d","   ·   %d damage")%g.forecast_damage()+(t(" · тяжёлый"," · heavy") if g.heavy_next() else ""),104,y+102,382,47,21,GOLD)
 	label(l(Road.RULES[d]),36,y+185,466,111,24,CREAM)
 	if S.chief:
 		label(t("Вторая фаза","Second phase"),35,y+317,466,49,25,GOLD,true)
@@ -1597,7 +1771,7 @@ func guide_enemy(y:float) -> void:
 		label(l(Guards.TACTICS[S.guard]),35,y+372,465,130,22,CREAM)
 	else:
 		label(t("До следующего удара","Before the next strike"),35,y+317,466,49,25,GOLD,true)
-		label(t("Сначала сработают все совпадения и реликвии. Затем счётчик стража сдвинется на один ход.","Every match and relic resolves first. Then the guard’s countdown advances once."),35,y+372,465,130,22,CREAM)
+		label(t("Каждый третий удар тяжёлый: в полтора раза сильнее, а замах на ход дольше. Смертельный удар один раз оставит Маре 1 здоровье — это последний уголёк.","Every third strike is heavy: half as strong again, with one more turn to wind up. Once, a deadly strike leaves Mara on 1 health. That is the last ember."),35,y+372,465,130,21,CREAM)
 
 func guide_pack(y:float) -> void:
 	var id:int=S.tool
@@ -1698,7 +1872,7 @@ func colophon() -> void:
 	notes.add_theme_color_override("default_color",Pal.tc(CREAM))
 	notes.selection_enabled=true
 	notes.text=t("Игра создана на Godot Engine. Иллюстрации для лавки, городов и героев сделаны с помощью генерации изображений.\n\nШрифты лавки — Caveat и Lora.\n\nЛицензии\n\n","Built with Godot Engine. The shop, towns and characters were illustrated with the help of image generation.\n\nThe shop is lettered in Caveat and Lora.\n\nLicences\n\n")
-	notes.text+=Engine.get_license_text()+"\n\nCaveat · Lora\n"+FileAccess.get_file_as_string("res://art/type/OFL.txt")
+	notes.text+=Engine.get_license_text()+"\n\nKurale · Literata\n"+FileAccess.get_file_as_string("res://art/type/OFL.txt")
 	pos(notes,29,y+99,482,H-y-213)
 	button(t("К эпилогу","Back to the epilogue"),25,H-90,490,64,back,true)
 

@@ -6,8 +6,11 @@ const Pal=preload("res://game/palette.gd")
 var motif := ""
 var ink := Pal.tc(Color("#885f20"))
 
+const PAPER=preload("res://art/paper.png")
+
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 
 func shape(points:Array,fill:Color,outline:=false) -> void:
 	var polygon:=PackedVector2Array()
@@ -22,6 +25,8 @@ func _draw() -> void:
 		# a sheet of warm sketchbook paper with a faint pencil margin
 		var bounds:=Rect2(Vector2.ZERO,size)
 		draw_rect(bounds,Pal.tc(Color("#f1e8d6")))
+		# paper tooth and faint watercolour blooms: sepia on the day sheet, pale on the night one
+		draw_texture_rect(PAPER,bounds,true,Color(0.86,0.9,1.0,0.3) if Pal.dark else Color(0.42,0.31,0.2,1.0))
 		draw_rect(bounds.grow(-7),Pal.tc(Color(0.36,0.28,0.2,0.22)),false,1)
 		return
 	if motif=="bezel" or motif=="compass":

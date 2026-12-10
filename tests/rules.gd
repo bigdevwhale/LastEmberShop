@@ -90,6 +90,52 @@ func run() -> void:
 	var w:={"counts":[0,0,0,3,0],"hit":[0,1,2],"made":{}}
 	g.apply_turn([w,w,w,w],false)
 	check(g.s.intent==intent-1 and g.s.turn==1,"four cascades cost exactly one tick")
+	# every third strike is heavy
+	var still:={"counts":[0,0,0,0,0],"hit":[0,1,2],"made":{}}
+	g.s.route=1
+	g.s.step=1
+	g.battle("road")
+	g.s.hits=2
+	check(g.heavy_next() and g.forecast_damage()==ceili(g.s.power*1.5),"third strike is heavy")
+	# the last ember keeps Mara standing once and hands back one use of the tool
+	g.s.hp=3
+	g.s.armor=0
+	g.s.charge=0
+	g.s.ember=true
+	g.s.intent=1
+	g.s.mark=48
+	g.apply_turn([still],false)
+	check(g.s.hp==1 and not g.s.ember and g.s.charge==Caravan.COST and g.s.screen=="battle" and g.report.get("ember",false),"last ember saves Mara once")
+	check(g.s.intent==3 and not g.heavy_next(),"plain strike follows a heavy one")
+	g.s.intent=1
+	g.s.mark=48
+	g.apply_turn([still],false)
+	check(g.s.screen=="defeat","second deadly strike ends the run")
+	# a strap holds while armour takes a third of the strike
+	g.new_run(false)
+	g.s.route=12
+	g.s.step=1
+	g.battle("road")
+	var blow:=g.forecast_damage()
+	g.s.armor=ceili(blow/3.0)
+	g.s.intent=1
+	g.apply_turn([still],false)
+	check(g.s.objective=="cargo" and g.s.cargo==g.s.straps,"armour for a third of the strike saves the strap")
+	g.s.armor=0
+	g.s.intent=1
+	g.apply_turn([still],false)
+	check(g.s.cargo==g.s.straps-1,"bare strike breaks a strap")
+	# the counter
+	g.s.screen="shop"
+	g.s.money=20
+	g.s.wax=0
+	g.open_counter()
+	var deal:int=g.s.offers[0]
+	check(g.s.offers.size()==3 and deal in [0,1],"counter always has a wax deal")
+	check(g.trade(deal) and g.s.wax==Caravan.OFFERS[deal][3] and g.s.money==20-Caravan.OFFERS[deal][1],"a deal trades coins for wax")
+	check(not g.trade(deal),"each deal is struck once")
+	g.s.money=0
+	check(not g.trade(g.s.offers[1]),"no coins, no deal")
 	for i in 2:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(g.file_base+str(i)+".sav"))
 	print("RULE CHECKS ",checks," FAILURES ",failures)
