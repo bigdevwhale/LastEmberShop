@@ -1,0 +1,9 @@
+# Godot import cache and local editor state
+.godot/
+*.translation
+export_credentials.cfg
+# builds, screenshots and logs from the test scripts
+/build/
+debug.log
+*.keystore
+*.jks
