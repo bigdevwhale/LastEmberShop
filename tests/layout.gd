@@ -90,7 +90,7 @@ func run():
 		app.S.decisions={14:0,18:0}
 		app.S.mail_straps=1
 		app.S.screen="comic"
-		for id in range(9,26):
+		for id in range(9,26)+range(41,48)+[8]:
 			app.S.comic=id
 			for page in app.comic_frames(id).size():
 				app.S.page=page

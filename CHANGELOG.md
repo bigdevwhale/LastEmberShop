@@ -6,6 +6,14 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [2.3.0] - 2026-12-11
+
+- A longer prologue that sets up the story: the morning that never came, Mara and Jan at their workbench, the last embers in the shop's stove, the Glass City on the horizon and why every town guards its gate. Three new paintings.
+- Every town now greets Mara with a short scene about the place and its guard. They are kept in the road journal.
+- Town chiefs speak before the fight, and each one has its own words when Mara wins.
+- The endings go on: a three-page epilogue for each choice before the credits.
+- The road atlas shows which of the eight towns Mara has reached.
+
 ## [2.2.0] - 2026-12-10
 
 - Longer, tenser fights. Guards have more health and hit harder, so a fight now runs nine to twelve turns with three or four strikes to answer instead of two.

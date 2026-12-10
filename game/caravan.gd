@@ -144,8 +144,15 @@ func new_run(save := true) -> void:
 		s.relics.append(s.kit)
 	elif s.seen_intro or s.unlocked>0:
 		open_starter_drawer()
+	# with the starter drawer open, the town greets Mara once she has packed
+	if s.screen=="map": greet_town()
 	if save:
 		persist()
+
+# The first time Mara reaches a town, its arrival scene plays before the road.
+func greet_town() -> void:
+	if s.route<24 and s.route%3==0 and s.step==0 and district()>0:
+		open_memory(Mara.ARRIVAL+district(),"map")
 
 func shuffled(list: Array) -> Array:
 	var result := list.duplicate()
@@ -665,9 +672,11 @@ func claim(id: int) -> void:
 	else:
 		s.hp=mini(max_hp(),s.hp+8)
 	s.reward=[]
+	var packed:bool=s.starter_drawer
 	if not s.starter_drawer: s.step+=1
 	s.starter_drawer=false
 	s.screen="map"
+	if packed: greet_town()
 	persist()
 
 func replace_relic(old:int) -> void:
@@ -790,7 +799,13 @@ func leave_stop() -> void:
 
 func advance_comic(answer: int=-1) -> void:
 	if s.screen!="comic": return
-	if Mara.is_stop(s.comic):
+	if Mara.is_arrival(s.comic):
+		s.screen=s.story_return
+		persist()
+	elif s.comic==Mara.EPILOGUE:
+		s.screen="credits"
+		persist()
+	elif Mara.is_stop(s.comic):
 		var id:int=s.comic
 		if id in [Mara.FERRY,Mara.MAIL] and answer in [0,1] and not s.decisions.has(id):
 			s.decisions[id]=answer
@@ -811,7 +826,10 @@ func advance_comic(answer: int=-1) -> void:
 func finish(choice: int) -> void:
 	if s.screen!="choice": return
 	s.ending=choice
-	s.screen="credits"
+	# the epilogue plays first, then the credits
+	s.comic=Mara.EPILOGUE
+	s.page=0
+	s.screen="comic"
 	persist()
 
 func repair() -> bool:
@@ -855,5 +873,6 @@ func continue_road() -> void:
 	s.hp=mini(max_hp(),s.hp+6)
 	s.charge=mini(18,s.charge+3)
 	s.screen="map"
+	greet_town()
 	persist()
 

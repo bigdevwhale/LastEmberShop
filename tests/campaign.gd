@@ -72,10 +72,10 @@ func run() -> void:
 				fork.restore()
 				fork.finish(1)
 				g.finish(0)
-				endings_ok=g.s.ending==0 and fork.s.ending==1 and g.s.screen=="credits" and fork.s.screen=="credits"
+				endings_ok=g.s.ending==0 and fork.s.ending==1 and g.s.screen=="comic" and fork.s.screen=="comic" and g.s.comic==8
 			"credits": g.s.screen="shop"
 		if endless_ok: break
-	var ok:bool=completed>=25 and objectives.size()==6 and boss_ids.size()==8 and phases.size()==8 and g.s.letters.size()==8 and g.s.memories.size()==16 and g.s.decisions.size()==2 and endings_ok and endless_ok
+	var ok:bool=completed>=25 and objectives.size()==6 and boss_ids.size()==8 and phases.size()==8 and g.s.letters.size()==8 and g.s.memories.filter(func(m): return m<40).size()==16 and g.s.memories.filter(func(m): return m>40).size()==7 and g.s.decisions.size()==2 and endings_ok and endless_ok
 	print("CAMPAIGN PASS ",ok," routes ",completed," fights ",battles," turns ",turns," defeats ",losses," objectives ",objectives.keys()," second phases ",phases.keys())
 	for i in 2: DirAccess.remove_absolute(ProjectSettings.globalize_path(g.file_base+str(i)+".sav"))
 	quit(0 if ok else 1)

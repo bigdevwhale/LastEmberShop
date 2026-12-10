@@ -61,11 +61,52 @@ const ERRANDS = [
 	["Сэкономь Лие масло. Зажги два маяка за один ход.","Save Lia some oil. Light two beacons in a single turn."],
 	["Дай часовщику поработать. Полностью отрази удар барабана.","Give the clockmaker time. Fully block a drum strike."],
 	["Сними обе защёлки для Яна. Открой печать на двух разных ходах.","Free Jan’s latches. Open a seal on two separate turns."]]
+# The prologue. A frame's picture is an atlas index or the name of a painting in art/ (see main.gd intro_picture).
 const INTRO = [
-	[1,"В лавке Мары на спине у Тихони всегда тлеют угли. С тех пор как пропал рассвет, Мара возит их туда, где погасли печи.","The sun had stopped rising. Mara kept live coals in her shop on Mallow’s back. When a town’s last hearth went cold, people listened for the tortoise."],
-	[0,"— Эй, за воротами! Это Мара, фонарщица. Давайте сюда лампу. Зажжём вашу, а от неё и соседские.","“It’s Mara, the lamp mender! Pass me a lamp, will you? Once yours is lit, you can light the neighbours’ too.”"],
-	[2,"За воротами отозвался мальчишка: «У нас тесто уже из кадки лезет, а печь холодная. Мам, где мой фонарь?»","A boy called from behind the gate. “Mum, the dough’s spilling over and the oven’s still cold! Where’s my lantern?”"],
-	[3,"Мара уже собралась уезжать, когда из-под ворот выкатился фонарик. На ручке болталась детская пуговица.","Mara was about to leave when a little lantern rolled under the gate. A child’s button dangled from its handle."]]
+	["night","Однажды вечером солнце село и больше не взошло. Часы пробили утро, петухи прокричали, а небо осталось чёрным. С тех пор люди живут при лампах.","One evening the sun set and never rose again. The clocks struck morning, the roosters crowed, and the sky stayed black. People have lived by lamplight ever since."],
+	["prologue_bench","Мара и Ян были фонарщиками и чинили лампы за одним верстаком. В ту ночь они вдвоём ждали рассвета. Потом была долгая зима, разлив, и Ян ушёл. Больше Мара его не видела.","Mara and Jan were lamp menders who shared a workbench. That night they waited for dawn together. Then came a long winter and a flood, and Jan went away. Mara never saw him again."],
+	["prologue_embers","У Мары остались угли последнего костра. Они живут в печурке её лавки на спине огромной черепахи Тихони. Пока лавка в пути, угли не гаснут.","Mara kept the embers of the last bonfire. They live in the little stove of her shop, on the back of Mallow, a giant tortoise. While the shop keeps moving, the coals stay lit."],
+	["prologue_dome","Говорят, далеко за восемью городами, в Городе под колпаком, ещё горит настоящий огонь. Мара едет туда. А по дороге разжигает печи, которые погасли.","They say that far beyond eight towns, in the Glass City, a real fire still burns. Mara is going there, relighting every cold hearth on the way."],
+	[16,"Только в темноте города заперли ворота. У каждых ворот страж, и всякий чужак кажется ему вором тепла. Мара доказывает, что привезла огонь, а не забирает его, в поединке на поле семь на семь.","But in the dark the towns locked their gates. Every gate has a guard who sees each stranger as a thief of warmth. Mara proves she brings fire rather than takes it, in a duel on a seven-by-seven board."],
+	["gate0","— Эй, за воротами! Это Мара, фонарщица. Давайте сюда лампу. Зажжём вашу, а от неё и соседские.","“It’s Mara, the lamp mender! Pass me a lamp, will you? Once yours is lit, you can light the neighbours’ too.”"],
+	["gate1","За воротами отозвался мальчишка: «У нас тесто уже из кадки лезет, а печь холодная. Мам, где мой фонарь?»","A boy called from behind the gate. “Mum, the dough’s spilling over and the oven’s still cold! Where’s my lantern?”"],
+	["gate2","Мара уже собралась уезжать, когда из-под ворот выкатился фонарик. На ручке болталась детская пуговица.","Mara was about to leave when a little lantern rolled under the gate. A child’s button dangled from its handle."]]
+# Two frames when Mara first reaches a town: the place and its guard. The first town is the prologue.
+const ARRIVALS = [
+	[],
+	[[17,"Корневой посад вырос вокруг одного дерева. Без солнца корень проснулся и полез к последнему теплу: в погреба, в печи, под кровати.","Rootmarket grew up around a single tree. Without the sun its root woke and crept towards the last warmth: into cellars, ovens, under beds."],
+	 [5,"Садовница стрижёт лозу день и ночь. Огня она боится больше лозы: в прошлый раз огонь увёз чужой человек в синем плаще.","The Gardener prunes the vine day and night. She fears fire more than the vine: the last time fire came here, a stranger in a blue cloak took it away."]],
+	[[18,"На Соляной пристани вода не знает, куда течь: без солнца прилив сбился со счёта. Лоцман водит лодки на слух.","At Saltwater Quay the water no longer knows which way to run. Without the sun the tide lost count, and the pilot steers by ear."],
+	 [6,"Хранитель прилива помнит Мару. «Ты уже была здесь, фонарщица. В ту зиму, когда из трёх лодок вернулась одна». Мара делает вид, что не слышит.","The Tide Warden remembers Mara. “You’ve been here before, lamp mender. The winter one boat in three came home.” Mara pretends not to hear."]],
+	[[19,"На Стекольном дворе делают стёкла для всех ламп долины. Без огня печи остывают, и стекло трескается прямо в руках.","Glassmakers’ Yard blows the chimneys for every lamp in the valley. Without fire the kilns cool and the glass cracks in the hand."],
+	 [7,"Над остывшей печью стоит Стеклянная цапля. Она сторожит заказ, который так и не забрали: двойной колпак размером с колыбель.","Over the cold kiln stands the Glass Heron. She guards an order nobody came back for: a double-walled dome the size of a cradle."]],
+	[[20,"Через Почтовый перевал идут все письма долины. В темноте их стало вдвое больше: люди пишут друг другу, чтобы не бояться.","Every letter in the valley crosses Postman’s Pass. In the dark there are twice as many: people write to each other so as not to be afraid."],
+	 [8,"Сборщик пошлин берёт плату с каждого, кто идёт к Городу под колпаком. «Туда носят только письма, — ворчит он. — Огонь оттуда не возвращается».","The Toll Porter charges everyone bound for the Glass City. “Only letters go that way,” he grumbles. “Fire never comes back.”"]],
+	[[21,"На Мысе трёх огней стояли три маяка. Теперь от них осталась только память, а корабли бьются о камни.","Threewick Point once had three lighthouses. Now only the memory of them is left, and ships break on the rocks."],
+	 [9,"Ночная свечница слетается на любой огонёк и съедает его. Говорят, когда-то она была светлячком, которому не хватило солнца.","The Wick Moth flies at every flame and eats it. They say she was once a firefly who never got her share of the sun."]],
+	[[22,"В Часовом овраге часы идут, хотя утро не наступает. Часовщики боятся, что если часы встанут, время забудет, что бывает рассвет.","In Clockwork Hollow the clocks keep ticking though morning never comes. The clockmakers fear that if they stop, time will forget there is such a thing as dawn."],
+	 [10,"Барабанщик часов отбивает такт, чтобы часы не сбились. Он пропустит Мару, только если она выстоит до последнего удара.","The Clock Drummer beats time so the clocks never slip. He will let Mara through only if she stands until the final beat."]],
+	[[23,"Город под колпаком последний на дороге. Над ним висит тёплый свет, как окно, за которым кто-то не спит.","The Glass City is the last town on the road. A warm light hangs over it, like a window where someone is still awake."],
+	 [11,"Под стеклянным колпаком горит последняя искра солнца. Рядом стоит человек в синем плаще. Мара узнаёт его по рукам: левая всегда сверху.","Under the glass dome burns the last spark of the sun. Beside it stands a man in a blue cloak. Mara knows him by his hands: the left one always on top."]]]
+# What each town's chief says before the fight, and what happens when Mara wins.
+const BOSS_TAUNTS = [
+	["Чужие приносят сон. Уходи, пока колокол не устал.","Strangers bring sleep. Go, before my bell gets tired."],
+	["В прошлый раз огонь тоже обещали оставить.","Last time they promised to leave the fire, too."],
+	["Вода помнит тебя, фонарщица. И я помню.","The water remembers you, lamp mender. So do I."],
+	["Этот колпак заказывали не для тебя.","That dome was never ordered for you."],
+	["Пошлина — одна искра. Или поворачивай.","The toll is one spark. Or turn back."],
+	["Какой тёплый огонёк. Дай попробовать.","What a warm little flame. Let me taste it."],
+	["Раз и два. Собьёшься, и время пойдёт без тебя.","One and two. Miss a beat and time goes on without you."],
+	["Не открывай его, Мара. Под ним спят дети.","Don’t open it, Mara. There are children asleep under it."]]
+const BOSS_YIELDS = [
+	["Колокольщик снял колокол и впервые за год зевнул. «Ладно. Если что, звони сама».","The Bell Keeper took off his bell and yawned for the first time in a year. “Fine. You ring, if need be.”"],
+	["Садовница срезала с лозы цветок и сунула Маре в фонарь. «Чтоб дорогу обратно не перепутала».","The Gardener snipped a flower from the vine and tucked it into Mara’s lantern. “So you find your way back.”"],
+	["Хранитель прилива отступил. «Три лодки, — сказал он. — И в двух сами решили грести».","The Tide Warden stepped aside. “Three boats,” he said. “And two of them chose to row.”"],
+	["Цапля выронила ледяное перо. Под ним лежало стекло с зарубкой, вырезанной левой рукой.","The heron dropped an icy feather. Beneath it lay a pane of glass with a notch cut left-handed."],
+	["Сборщик пошлин пересчитал угли и вернул один. «Сдача. Довези до Яна».","The Toll Porter counted the coals and handed one back. “Your change. Take it to Jan.”"],
+	["Свечница сложила крылья у первого маяка и уснула, сытая и тёплая.","The Wick Moth folded her wings by the first beacon and fell asleep, full and warm."],
+	["Барабан умолк. Часы пошли сами, без подсказки. Барабанщик долго смотрел на них.","The drum fell silent. The clocks ticked on by themselves. The drummer watched them for a long time."],
+	["Ян опустил руки. Колпак открыт, искра горит ровно. Решать теперь им обоим.","Jan lowered his hands. The dome is open and the spark burns steady. Now it is up to both of them."]]
 const LETTERS = [
 	[["Гляди-ка, на пуговице наша зарубка. Мы с Яном так помечали свои фонари.","There’s our notch, right on the button. Jan and I used to mark all our lamps that way."],["Мара, я с твоим фонариком сам дошёл до самого чердака! Даже на скрипучей ступеньке не струсил. — Митька","Mara, I took your lantern right up to the attic. Even the squeaky step didn’t scare me! — Mitya"]],
 	[["Огонь? Ян увёз его за мыс. А нам оставил семена. Вот, гляди, уже взошли.","The flame? Jan took it past the cape. Left us seeds, though. Look at those shoots."],["Взошёл горох. Дети спорят, какого цвета он будет утром. — Ася","The peas are up. The children wonder what colour morning will make them. — Asya"]],
@@ -78,6 +119,12 @@ const LETTERS = [
 const ENDINGS = [
 	["Первое утро Мара проспала. Митька сам разжёг у ворот один из восьми очагов. Под навесом лавки звякнули подписанные фонари: пора учить следующую смену.","Mara slept through the first sunrise. Mitya lit one of the eight hearths at the gate himself. The named lamps chimed on her awning. Time to teach the next shift."],
 	["Очаг остался у детских кроватей. На рассвете Ян повёл Тихоню в первый рейс под новым синим навесом. Впервые за много лет Мара осталась дома и поставила чайник на двоих.","They kept the hearth by the cradles. At first light Jan took Mallow out under her new blue canopy. For the first time in years Mara stayed home and put the kettle on for two."]]
+# The epilogue goes on after the ending picture: two more frames for each choice.
+const ENDING_MORE = [
+	[[12,"Восемь очагов загорелись в восьми городах. Щипцы Мара раздала тем, чьи имена когда-то написала на обороте записки: Митьке, Асе, Раде, Лие.","Eight hearths were lit in eight towns. Mara handed tongs to the people whose names she had once written on the back of a note: Mitya, Asya, Rada, Lia."],
+	 [11,"А Ян впервые за много лет снял синий плащ. «Научишь меня возить огонь?» — «Сначала научись проигрывать черепахе спор о дороге».","And for the first time in years Jan took off his blue cloak. “Will you teach me to carry fire?” “First learn to lose an argument about the road to a tortoise.”"]],
+	[[11,"Днём Мара сидела у колыбелей и учила сестёр менять фитиль, не разбудив малыша. Колпак больше не запирали.","By day Mara sat by the cradles, teaching the nurses to change a wick without waking a baby. Nobody locked the dome any more."],
+	 [0,"Каждую неделю приходило письмо от Яна, написанное левой рукой, с зарубкой на полях. «Корневой посад: горох жёлтый. Ася проиграла спор».","Every week a letter came from Jan, written left-handed, with a notch in the margin. “Rootmarket: the peas are yellow. Asya lost the bet.”"]]]
 const TOOLS = [["Щипцы","Tongs"],["Мехи","Bellows"],["Фонарь","Lantern"]]
 const TOOL_HELP = [
 	["Убери одну обычную фишку или заглуши колокол.","Lift one plain tile, or silence the bell."],

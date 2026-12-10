@@ -5,6 +5,12 @@ const PROFILE := 9
 const FIRST_STOP := 10
 const FERRY := 14
 const MAIL := 18
+# Arrival scenes, one per town: ARRIVAL + district. The epilogue is comic 8.
+const ARRIVAL := 40
+const EPILOGUE := 8
+
+static func is_arrival(id:int) -> bool:
+	return id>ARRIVAL and id<ARRIVAL+8
 const PROFILE_TITLE := ["Хозяйка лавки","The shopkeeper"]
 const PROFILE_FRAMES := [
 	[0,"У меня в лавке три цены. За стекло — монету, за починку — сколько дашь. А огонь бери даром.","I charge a coin for glass and whatever you can spare for a repair. A light is always free."],

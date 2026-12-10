@@ -161,6 +161,14 @@ func run() -> void:
 		done()
 		return
 	await shot("01-prologue")
+	await tap_button("Дальше")
+	await shot("01b-prologue-jan")
+	await tap_button("Дальше")
+	await shot("01c-prologue-embers")
+	await tap_button("Дальше")
+	await shot("01d-prologue-dome")
+	await tap_button("Дальше")
+	await shot("01e-prologue-guards")
 	await tap_button("Подъехать к воротам")
 	await shot("02-mara")
 	await tap_button("Постучать")
@@ -355,6 +363,26 @@ func row(which:int) -> void:
 	check(false,"missing choice card")
 
 func story_screens() -> void:
+	# a new town greets Mara once, then hands over to the road
+	app.S.route=3
+	app.S.step=0
+	app.S.screen="map"
+	app.g.greet_town()
+	app.render()
+	await shot("19b-arrival")
+	await tap_button("Дальше")
+	await shot("19c-arrival-guard")
+	await tap_button("В путь")
+	check(app.S.screen=="map" and 41 in app.S.memories,"arrival plays once and returns to the road")
+	app.g.greet_town()
+	check(app.S.screen=="map","arrival does not repeat")
+	# the town chief speaks before the fight
+	app.S.step=4
+	app.S.route=5
+	app.g.board.rng.seed=77
+	app.g.battle("boss")
+	app.render()
+	await shot("19d-boss-words")
 	app.S.route=6
 	app.S.step=4
 	app.S.screen="map"
@@ -435,8 +463,13 @@ func story_screens() -> void:
 	var fork:Dictionary=app.S.duplicate(true)
 	await shot("23-final-choice")
 	await tap_button("Разделить огонь")
-	check(app.S.screen=="credits" and app.S.ending==0,"sharing ending through normal UI")
+	check(app.S.screen=="comic" and app.S.ending==0,"sharing ending opens the epilogue")
 	await shot("24-ending-shared")
+	await tap_button("Дальше")
+	await shot("24b-epilogue-shared")
+	await tap_button("Дальше")
+	await tap_button("Последняя страница")
+	check(app.S.screen=="credits","epilogue leads to the credits")
 	await tap_button("Титры и благодарности")
 	check(app.overlay=="colophon","credits are accessible")
 	await tap_button("К эпилогу")
@@ -447,8 +480,12 @@ func story_screens() -> void:
 	app.S.lang=1
 	app.render()
 	await tap_button("Keep the hearth")
-	check(app.S.screen=="credits" and app.S.ending==1,"hearth ending through normal UI")
 	await shot("25-ending-hearth")
+	await tap_button("Next")
+	await tap_button("Next")
+	await shot("25b-epilogue-hearth")
+	await tap_button("The last page")
+	check(app.S.screen=="credits" and app.S.ending==1,"hearth ending through normal UI")
 	Engine.time_scale=1.0
 
 func done() -> void:

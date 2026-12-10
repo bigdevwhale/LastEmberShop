@@ -414,7 +414,8 @@ func language() -> void:
 func comic_frames(id:int) -> Array:
 	if id==Mara.PROFILE or Mara.is_stop(id): return Mara.frames(id,S)
 	if id==-1: return Road.INTRO
-	if id==8: return [[24+int(S.ending),Road.ENDINGS[S.ending][0],Road.ENDINGS[S.ending][1]]]
+	if id==Mara.EPILOGUE: return [[24+int(S.ending),Road.ENDINGS[S.ending][0],Road.ENDINGS[S.ending][1]]]+Road.ENDING_MORE[S.ending]
+	if Mara.is_arrival(id): return Road.ARRIVALS[id-Mara.ARRIVAL]
 	var a:Array=Road.LETTERS[id]
 	return [[4+id,a[0][0],a[0][1]],[27,a[1][0],a[1][1]]]
 
@@ -423,22 +424,8 @@ func comic(id:int,page:int,reading:bool) -> void:
 	var f:Array=frames[page]
 	var first:=id==-1 and page==0
 	var paper_y:=H-268.0
-	if id==-1:
-		var cover:=TextureRect.new()
-		if first:
-			cover.texture=preload("res://art/night_arrival.webp")
-		else:
-			var strip:=preload("res://art/gate_triptych.webp")
-			var frame:=AtlasTexture.new()
-			frame.atlas=strip
-			var width:=strip.get_width()/3.0
-			frame.region=Rect2(roundf((page-1)*width)+2,0,floorf(width)-4,strip.get_height())
-			frame.filter_clip=true
-			cover.texture=frame
-		cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		pos(cover,0,0,540,paper_y+26)
+	if id==-1 and f[0] is String:
+		scene_picture(intro_picture(f[0]),0,0,540,paper_y+26)
 	elif id==Mara.PROFILE or Mara.is_stop(id):
 		wash(10,9,520,paper_y+16,[Color("#e4e9ed"),Color("#f6f1e9"),Color("#dfe6e9")])
 		var side:=minf(516,paper_y-156)
@@ -448,15 +435,16 @@ func comic(id:int,page:int,reading:bool) -> void:
 	else:
 		art(f[0],0,0,540,paper_y+26,false)
 	wash(0,0,540,190,[Color(0.85,0.883,0.9,0.89),Color(0.85,0.883,0.9,0)])
-	var chapter:=t("Пролог","Prologue") if id==-1 else t("В дороге","On the road")
+	var chapter:=t("Пролог","Prologue") if id==-1 else (t("Эпилог","Epilogue") if id==Mara.EPILOGUE else t("В дороге","On the road"))
 	plate(20,21,206,44,Color("#f4eee3"),Color("#a88d57"),5)
 	stamp("flame",30,29,25,26)
 	label(chapter+"   %d/%d"%[page+1,frames.size()],62,22,157,42,18,CREAM)
 	quiet_button("Русский / English",324,20,196,48,language)
 	var title:=t("Лавка\nпоследнего огня","The Last\nEmber Shop") if first else (l(Road.TOWNS[mini(id,7)]) if id>=0 and id<8 else t("После рассвета","After daybreak"))
 	if id==Mara.PROFILE or Mara.is_stop(id): title=Mara.title(id,S.lang)
+	if Mara.is_arrival(id): title=l(Road.TOWNS[id-Mara.ARRIVAL])
 	if id==-1 and not first:
-		title=[ "",t("Мара","Mara"),t("За закрытыми воротами","Behind the gate"),t("Детский фонарь","The child’s lantern")][page]
+		title=["",t("Мара и Ян","Mara and Jan"),t("Последние угли","The last embers"),l(Road.TOWNS[7]),t("Стражи у ворот","Guards at the gates"),t("Мара","Mara"),t("За закрытыми воротами","Behind the gate"),t("Детский фонарь","The child’s lantern")][page]
 	var heading:=label(title,28,76,487,145 if first else 82,48 if first else 35,Color("#37281e"),true)
 	heading.add_theme_color_override("font_outline_color",Pal.tc(Color("#f3ead9")))
 	heading.add_theme_constant_override("outline_size",14 if first else 10)
@@ -475,7 +463,12 @@ func comic(id:int,page:int,reading:bool) -> void:
 		return
 	var next:=t("Дальше","Next") if page<frames.size()-1 else t("Закрыть письмо","Close letter")
 	if id==-1:
-		next=[t("Подъехать к воротам","Approach the gate"),t("Постучать","Knock on the gate"),t("Присмотреться","Look closer"),t("Зажечь фонарь","Light the lantern") if not reading else t("Закрыть журнал","Close journal")][page]
+		var lines:=[t("Дальше","Next"),t("Дальше","Next"),t("Дальше","Next"),t("Дальше","Next"),t("Подъехать к воротам","Approach the gate"),t("Постучать","Knock on the gate"),t("Присмотреться","Look closer"),t("Зажечь фонарь","Light the lantern") if not reading else t("Закрыть журнал","Close journal")]
+		next=lines[page]
+	elif page==frames.size()-1 and not reading and Mara.is_arrival(id):
+		next=t("В путь","Set off")
+	elif page==frames.size()-1 and not reading and id==Mara.EPILOGUE:
+		next=t("Последняя страница","The last page")
 	elif page==frames.size()-1 and not reading and Mara.is_stop(id):
 		next=t("К развилке","Choose a road") if S.story_return=="map" else t("Вернуться в лавку","Return to the shop")
 	elif page==frames.size()-1 and reading:
@@ -483,6 +476,19 @@ func comic(id:int,page:int,reading:bool) -> void:
 	if page>0: button("‹",22,H-79,68,58,func():page_move(-1),false,31)
 	var bx:=103 if page>0 else 22
 	button(next+"   ›",bx,H-79,518-bx,58,func():page_move(1),true,23)
+
+# Prologue paintings: the arrival at night, the three gate panels and the paintings in art/prologue_*.
+func intro_picture(key:String) -> Texture2D:
+	if key=="night": return preload("res://art/night_arrival.webp")
+	if key.begins_with("gate"):
+		var strip:=preload("res://art/gate_triptych.webp")
+		var frame:=AtlasTexture.new()
+		frame.atlas=strip
+		var width:=strip.get_width()/3.0
+		frame.region=Rect2(roundf(int(key.trim_prefix("gate"))*width)+2,0,floorf(width)-4,strip.get_height())
+		frame.filter_clip=true
+		return frame
+	return load("res://art/"+key+".webp")
 
 func end_comic(reading:bool) -> void:
 	if reading: overlay="journal"
@@ -760,6 +766,7 @@ func battle_view() -> void:
 			if outcome.get("win",false): msg=t("Этим ходом победишь! ","This wins the fight! ")+msg
 			if g.rule_on(0) and tool_target==S.mark: msg+=t(" · звон сорван"," · bell silenced")
 			if forecast.breaks_tell: msg=l(Guards.COUNTERS[S.guard])+" · "+msg
+	elif S.chief and S.turn==0 and S.route<24 and not tut: msg=foe_name(S.guard,true)+": «"+l(Road.BOSS_TAUNTS[d])+"»"
 	elif not tut and g.heavy_next() and S.intent<=2 and g.forecast_damage()>S.armor: msg=t("Идёт тяжёлый удар: он в полтора раза сильнее. Собирай щиты.","A heavy strike is coming, half as strong again. Gather shields.")
 	elif S.guard>=0 and not S.countered: msg=l(Guards.HINTS[S.guard])
 	elif not S.get("procs",[]).is_empty(): msg="✦ "+l(Road.RELICS[S.procs.back()][0])
@@ -1090,7 +1097,9 @@ func row_card(idx:int,name:String,detail:String,y:float,action:Callable,active:=
 func atlas_screen() -> void:
 	var choices:=road_choices()
 	var y:=minf(H*0.62,H-267-103*choices.size())
-	room(14,route_name(S.route),t("Дорожный атлас","Road atlas"),y,"book")
+	var where:=t("Дорожный атлас","Road atlas")
+	if S.route<24: where+=t(" · город %d из 8"," · town %d of 8")%(g.district()+1)
+	room(14,route_name(S.route),where,y,"book")
 	stamp("compass",447,81,69,69)
 	stamp("enamel",12,y+7,516,H-y-119)
 	var origin:=Vector2(268,y-103)
@@ -1323,6 +1332,7 @@ func result_screen() -> void:
 			"beacon": reason=t("С лодок снова видно, где камни и куда вести нос.","The crews can see the rocks again and steer for home.")
 			"survive": reason=t("Барабан умолк. Мара устояла.","Mara stood through the last drumbeat.")
 			_: reason=t("Страж пропустил Тихоню. Угли в лавке ещё красные.","The guard let Mallow through. The coals aboard are still glowing.")
+		if S.chief and S.route<24: reason=l(Road.BOSS_YIELDS[g.district()])
 		if bakery: reason=t("Митька поднёс огонёк к растопке. Теперь у всей улицы будет свежий хлеб.","Mitya touched his flame to the kindling. There’ll be fresh bread for the whole street.")
 	label(reason,26,y,486,68,23,CREAM)
 	fight_summary(y+70)
@@ -1801,7 +1811,8 @@ func journal() -> void:
 		else:
 			var memory:=Mara.FIRST_STOP+district*2+route%3
 			if memory in S.memories: entries.append(memory)
-	if S.ending>=0: entries.push_front(8)
+			if route%3==0 and Mara.ARRIVAL+district in S.memories: entries.append(Mara.ARRIVAL+district)
+	if S.ending>=0: entries.push_front(Mara.EPILOGUE)
 	entries.append(-1)
 	var per_page:=4
 	var pages:=ceili(entries.size()/float(per_page))
@@ -1816,7 +1827,8 @@ func journal() -> void:
 		var id:int=shown[i]
 		var name:=t("Детский фонарь","The child’s lantern")
 		if Mara.is_stop(id): name=Mara.title(id,S.lang)
-		elif id==8: name=t("Эпилог","Epilogue")
+		elif Mara.is_arrival(id): name=t("У ворот · ","At the gate · ")+l(Road.TOWNS[id-Mara.ARRIVAL])
+		elif id==Mara.EPILOGUE: name=t("Эпилог","Epilogue")
 		elif id>=0: name=l(Road.TOWNS[id])
 		var featured:=i==0
 		var height:=clampf(H-cy-177-(shown.size()-1)*88,174,320) if featured else 73.0
