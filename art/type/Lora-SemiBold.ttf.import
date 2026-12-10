@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dd85rswsosa5w"
-path="res://.godot/imported/Philosopher-Bold.ttf-744881af9a1a950edb5eb977ee82021d.fontdata"
+uid="uid://5fy2rmq4rstg"
+path="res://.godot/imported/Lora-SemiBold.ttf-0b0498a68b9b916605b928301bcfae33.fontdata"
 
 [deps]
 
-source_file="res://art/type/Philosopher-Bold.ttf"
-dest_files=["res://.godot/imported/Philosopher-Bold.ttf-744881af9a1a950edb5eb977ee82021d.fontdata"]
+source_file="res://art/type/Lora-SemiBold.ttf"
+dest_files=["res://.godot/imported/Lora-SemiBold.ttf-0b0498a68b9b916605b928301bcfae33.fontdata"]
 
 [params]
 

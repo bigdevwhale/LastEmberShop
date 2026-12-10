@@ -72,6 +72,8 @@ func run() -> void:
 	app=Game.new()
 	app.g.file_base=profile
 	root.add_child(app)
+	app.S.theme_chosen=true
+	app.S.dark=false # screenshots stay light whatever the system theme
 	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await wait_frames(5)
 	if "--guards" in OS.get_cmdline_user_args():
@@ -351,6 +353,20 @@ func story_screens() -> void:
 	app.overlay="pause"
 	app.render()
 	await shot("31-pause-difficulty")
+	app.S.dark=true
+	app.render()
+	await shot("32-dark-pause")
+	app.overlay=""
+	app.render()
+	await shot("33-dark-battle")
+	app.S.screen="map"
+	app.render()
+	await shot("34-dark-atlas")
+	app.S.screen="shop"
+	app.render()
+	await shot("35-dark-shop")
+	app.S.dark=false
+	app.S.screen="battle"
 	app.overlay=""
 	app.render()
 	for move in 90:

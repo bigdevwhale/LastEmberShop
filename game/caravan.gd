@@ -24,7 +24,7 @@ var report := {}
 
 func fresh() -> void:
 	board.rng.randomize()
-	s = {"screen":"comic","lang":0,"fx":true,"sound":true,"seen_intro":false,"comic":-1,"page":0,
+	s = {"screen":"comic","lang":0,"fx":true,"sound":true,"dark":false,"theme_chosen":false,"seen_intro":false,"comic":-1,"page":0,
 		"unlocked":0,"wax":0,"repairs":0,"selected_tool":0,"kit":-1,"ending":-1,"letters":[],
 		"memories":[],"decisions":{},"next_guard":0,"story_return":"shop",
 		"route":0,"step":0,"endless":0,"hp":MAX_HP,"armor":0,"money":0,"charge":6,"relics":[],
@@ -72,6 +72,7 @@ func restore() -> bool:
 			if route%3!=2: s.memories.append(Mara.FIRST_STOP+2*int(route/3)+route%3)
 	s.merge({"decisions":{},"next_guard":0,"story_return":"shop"},false)
 	s.merge({"vouchers":0,"order_paid":false,"starter_drawer":false,"packed_bread":false,"battle_bread":false},false)
+	s.merge({"dark":false,"theme_chosen":false})
 	s.merge({"difficulty":1,"upgrades":{},"best_endless":0,"dealt":0,"lost_hp":0,"fight_waves":0},false)
 	board.tiles = s.tiles.duplicate()
 	board.rng.state = s.rng

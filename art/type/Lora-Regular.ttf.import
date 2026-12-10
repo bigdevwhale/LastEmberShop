@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dwlielw4jwiut"
-path="res://.godot/imported/AlegreyaSC-ExtraBold.ttf-56fe46f2fb4f34c368157415238d8163.fontdata"
+uid="uid://bw2xchtdaowru"
+path="res://.godot/imported/Lora-Regular.ttf-f770f65f0fed7f3f2fc3cc17c9b9cdd7.fontdata"
 
 [deps]
 
-source_file="res://art/type/AlegreyaSC-ExtraBold.ttf"
-dest_files=["res://.godot/imported/AlegreyaSC-ExtraBold.ttf-56fe46f2fb4f34c368157415238d8163.fontdata"]
+source_file="res://art/type/Lora-Regular.ttf"
+dest_files=["res://.godot/imported/Lora-Regular.ttf-f770f65f0fed7f3f2fc3cc17c9b9cdd7.fontdata"]
 
 [params]
 

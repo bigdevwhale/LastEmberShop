@@ -37,6 +37,8 @@ func run() -> void:
 	app=Game.new()
 	app.g.file_base="user://promo-"+str(OS.get_process_id())
 	root.add_child(app)
+	app.S.theme_chosen=true
+	app.S.dark=false # screenshots stay light whatever the system theme
 	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for i in 5: await process_frame
 	for lang in ["ru","en"]:

@@ -7,22 +7,24 @@ const Guards = preload("res://game/road_guards.gd")
 const Field = preload("res://game/playfield.gd")
 const Hardware=preload("res://game/hardware.gd")
 const ShopButton=preload("res://game/shop_button.gd")
-const NIGHT := Color("#17292e")
-const DEEP := Color("#101d23")
-const CREAM := Color("#f6e5c4")
-const PAPER := Color("#e8cca0")
-const GOLD := Color("#e5af67")
-const COPPER := Color("#ac5840")
-const TEAL := Color("#305456")
-const MUTED := Color("#b5c5b9")
+const Pal=preload("res://game/palette.gd")
+const NIGHT := Color("#ece2cc")
+const DEEP := Color("#f5ecda")
+const CREAM := Color("#2f241b")
+const PAPER := Color("#4a3a2c")
+const GOLD := Color("#8a4f1f")
+const COPPER := Color("#a8432f")
+const TEAL := Color("#d9e2da")
+const MUTED := Color("#6b5a4a")
+const INK_LINE := Color("#3a2c22")
 var hp_before := -1
 var armor_before := -1
 var g := Caravan.new()
 var canvas: Control
 var H := 960.0
-const DISPLAY_FACE:Font=preload("res://art/type/AlegreyaSC-ExtraBold.ttf")
-const SIGN_FACE:Font=preload("res://art/type/Philosopher-Bold.ttf")
-const TEXT_FACE:Font=preload("res://art/type/Kurale-Regular.ttf")
+const DISPLAY_FACE:Font=preload("res://art/type/Caveat-Bold.ttf")
+const SIGN_FACE:Font=preload("res://art/type/Caveat-SemiBold.ttf")
+const TEXT_FACE:Font=preload("res://art/type/Lora-Regular.ttf")
 var overlay := ""
 var rules_tab := 0
 var rules_item := 0
@@ -72,6 +74,8 @@ func _ready() -> void:
 	relic_atlas=load("res://art/relics.webp")
 	delivery_art=load("res://art/delivery.webp")
 	g.restore()
+	# the first launch follows the phone's light or dark setting
+	if not S.get("theme_chosen",false): S.dark=DisplayServer.is_dark_mode()
 	add_child(sound_player)
 	for cue in ["tap","match","charge","strike","win"]:
 		if ResourceLoader.exists("res://art/"+cue+".wav"):
@@ -146,8 +150,8 @@ func plate(x:float,y:float,w:float,h:float,col:Color,edge:=Color.TRANSPARENT,rad
 
 func skin(col:Color,edge:Color,rad:int,border:int) -> StyleBoxFlat:
 	var st:=StyleBoxFlat.new()
-	st.bg_color=col
-	st.border_color=edge
+	st.bg_color=Pal.tc(col)
+	st.border_color=Pal.tc(edge)
 	st.set_border_width_all(border)
 	st.set_corner_radius_all(rad)
 	st.content_margin_left=8
@@ -159,9 +163,12 @@ func label(value:String,x:float,y:float,w:float,h:float,sz:int,col:=CREAM,title:
 	n.size=Vector2(w,h)
 	n.text=value
 	n.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	n.add_theme_font_override("font",face if face else (DISPLAY_FACE if title else TEXT_FACE))
+	var chosen:Font=face if face else (DISPLAY_FACE if title else TEXT_FACE)
+	n.add_theme_font_override("font",chosen)
+	# Caveat has a small x-height, so handwritten words are set larger
+	if chosen==DISPLAY_FACE or chosen==SIGN_FACE: sz=roundi(sz*1.28)
 	n.add_theme_font_size_override("font_size",sz)
-	n.add_theme_color_override("font_color",col)
+	n.add_theme_color_override("font_color",Pal.tc(col))
 	n.add_theme_constant_override("line_spacing",0)
 	n.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	n.horizontal_alignment=align
@@ -185,19 +192,20 @@ func button(value:String,x:float,y:float,w:float,h:float,action:Callable,primary
 	n.focus_mode=Control.FOCUS_NONE
 	n.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	n.add_theme_font_override("font",SIGN_FACE)
-	n.add_theme_font_size_override("font_size",sz)
-	var bg:=Color("#d4ae73") if primary else Color("#213c49")
-	var fg:=Color("#30271d") if primary else CREAM
+	n.add_theme_font_size_override("font_size",roundi(sz*1.28))
+	# paper cards outlined in ink; the main action gets an ochre watercolour wash
+	var bg:=Color("#e8c690") if primary else Color("#f8f1e3")
+	var fg:=CREAM
 	for key in ["normal","hover","pressed"]:
-		var col:=bg if key=="normal" else bg.lightened(0.08) if key=="hover" else bg.darkened(0.23)
-		var st:=skin(col,Color("#8d704b") if primary else Color("#96805b"),mini(17,int(h/3)),2)
-		st.corner_detail=5
-		st.shadow_color=Color("#101b20")
-		st.shadow_size=2
-		st.shadow_offset=Vector2(0,1 if key=="pressed" else 3)
-		st.border_width_bottom=2 if key=="pressed" else 4
+		var col:=bg if key=="normal" else bg.lightened(0.12) if key=="hover" else bg.darkened(0.08)
+		var st:=skin(col,INK_LINE,mini(9,int(h/5)),2)
+		st.corner_detail=4
+		st.shadow_color=Color(0.23,0.17,0.12,0.18)
+		st.shadow_size=0
+		st.shadow_offset=Vector2(2,3 if key!="pressed" else 1)
+		st.content_margin_top=2
 		n.add_theme_stylebox_override(key,st)
-		n.add_theme_color_override("font_"+("color" if key=="normal" else key+"_color"),fg)
+		n.add_theme_color_override("font_"+("color" if key=="normal" else key+"_color"),Pal.tc(fg))
 	n.pressed.connect(func():
 		if Time.get_ticks_msec()<tap_guard or busy: return
 		tone("tap")
@@ -214,7 +222,9 @@ func stamp(kind:String,x:float,y:float,w:float,h:float,col:=GOLD) -> Control:
 
 func wash(x:float,y:float,w:float,h:float,colors:PackedColorArray,vertical:=true) -> void:
 	var gradient:=Gradient.new()
-	gradient.colors=colors
+	var themed:=PackedColorArray()
+	for c in colors: themed.append(Pal.tc(c))
+	gradient.colors=themed
 	var texture:=GradientTexture2D.new()
 	texture.gradient=gradient
 	texture.fill_from=Vector2.ZERO
@@ -229,7 +239,7 @@ func quiet_button(words:String,x:float,y:float,w:float,h:float,action:Callable) 
 	var n:=button(words,x,y,w,h,action,false,18)
 	n.flat=true
 	for state in ["normal","hover","pressed"]:
-		n.add_theme_stylebox_override(state,skin(Color(0.04,0.08,0.09,0.76 if state=="normal" else 0.95),Color("#887751"),4,1))
+		n.add_theme_stylebox_override(state,skin(Color(0.04,0.08,0.09,0.76 if state=="normal" else 0.95),Color("#a08c5f"),4,1))
 	return n
 
 func art(index:int,x:float,y:float,w:float,h:float,framed:=true) -> TextureRect:
@@ -266,24 +276,24 @@ func art(index:int,x:float,y:float,w:float,h:float,framed:=true) -> TextureRect:
 	return im
 
 func header(where:String,numeral:String="",pause:=true) -> void:
-	plate(18,20,504,51,DEEP,Color("#53645b"),5)
+	plate(18,20,504,51,DEEP,Color("#748b7f"),5)
 	label(where,32,22,360,46,19,GOLD)
 	if numeral!="": label(numeral,373,22,130,46,20,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	if pause: button("Ⅱ",462,19,60,54,func(): overlay="pause";render(),false,23)
 
 func room(index:int,name:String,location:String,bottom:float,emblem:String,can_pause:=true) -> void:
 	art(index,10,8,520,bottom-18,false)
-	wash(0,0,540,124,[Color(0.035,0.065,0.07,0.86),Color(0.035,0.065,0.07,0)])
-	wash(0,bottom-119,540,119,[Color(0.035,0.065,0.07,0),Color(0.035,0.065,0.07,0.96)])
-	plate(16,16,365,43,Color("#172f3a"),Color("#bd9966"),12)
+	wash(0,0,540,124,[Color(0.848,0.891,0.899,0.86),Color(0.848,0.891,0.899,0)])
+	wash(0,bottom-119,540,119,[Color(0.848,0.891,0.899,0),Color(0.848,0.891,0.899,0.96)])
+	plate(16,16,365,43,Color("#e0e7eb"),Color("#967241"),12)
 	stamp(emblem,27,24,24,25)
-	label(location,60,17,309,41,17,Color("#f4d5a4"))
+	label(location,60,17,309,41,17,Color("#3f2e22"))
 	if can_pause: button("Ⅱ",462,13,60,52,func():overlay="pause";render(),false,22)
 	var font_size:=38
-	while font_size>25 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>486:
+	while font_size>25 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(font_size*1.28)).x>486:
 		font_size-=1
 	label(name,25,bottom-69,490,62,font_size,CREAM,true)
-	plate(7,bottom-9,526,4,Color("#9c7951"))
+	plate(7,bottom-9,526,4,Color("#a88257"))
 	for x in [45,415]: stamp("hinge",x,bottom-13,78,11)
 	if S.fx and index in [1,12,24,25,26]: fireflies(Rect2(27,65,475,maxf(30,bottom-145)))
 
@@ -313,6 +323,7 @@ func render() -> void:
 	if is_instance_valid(canvas):
 		remove_child(canvas)
 		canvas.queue_free()
+	Pal.dark=S.get("dark",false)
 	field=null
 	foe_portrait=null
 	foe_fill=null
@@ -388,16 +399,16 @@ func comic(id:int,page:int,reading:bool) -> void:
 		cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		pos(cover,0,0,540,paper_y+26)
 	elif id==Mara.PROFILE or Mara.is_stop(id):
-		wash(10,9,520,paper_y+16,[Color("#203947"),Color("#374a49"),Color("#152931")])
+		wash(10,9,520,paper_y+16,[Color("#e4e9ed"),Color("#f6f1e9"),Color("#dfe6e9")])
 		var side:=minf(516,paper_y-156)
 		var top:=137+(paper_y-137-side)*0.45
 		art(f[0],(540-side)/2,top,side,side)
 		for x in [46,425]: stamp("hinge",x,top+side-2,69,9)
 	else:
 		art(f[0],0,0,540,paper_y+26,false)
-	wash(0,0,540,190,[Color(0.03,0.07,0.09,0.89),Color(0.03,0.07,0.09,0)])
+	wash(0,0,540,190,[Color(0.85,0.883,0.9,0.89),Color(0.85,0.883,0.9,0)])
 	var chapter:=t("Пролог","Prologue") if id==-1 else t("В дороге","On the road")
-	plate(20,21,206,44,Color("#202d2d"),Color("#ab915d"),5)
+	plate(20,21,206,44,Color("#f4eee3"),Color("#a88d57"),5)
 	stamp("flame",30,29,25,26)
 	label(chapter+"   %d/%d"%[page+1,frames.size()],62,22,157,42,18,CREAM)
 	quiet_button("Русский / English",324,20,196,48,language)
@@ -405,12 +416,12 @@ func comic(id:int,page:int,reading:bool) -> void:
 	if id==Mara.PROFILE or Mara.is_stop(id): title=Mara.title(id,S.lang)
 	if id==-1 and not first:
 		title=[ "",t("Мара","Mara"),t("За закрытыми воротами","Behind the gate"),t("Детский фонарь","The child’s lantern")][page]
-	var heading:=label(title,28,76,487,145 if first else 82,48 if first else 35,Color("#fff0cb"),true)
-	heading.add_theme_color_override("font_shadow_color",Color("#122024"))
+	var heading:=label(title,28,76,487,145 if first else 82,48 if first else 35,Color("#37281e"),true)
+	heading.add_theme_color_override("font_shadow_color",Pal.tc(Color("#dce5e8")))
 	heading.add_theme_constant_override("shadow_offset_y",3)
 	if S.fx: fireflies(Rect2(24,paper_y*0.56,490,paper_y*0.38))
 	stamp("page",0,paper_y-3,540,151)
-	label(str(f[1+S.lang]),28,paper_y+7,484,129,24,Color("#332a25"))
+	label(str(f[1+S.lang]),28,paper_y+7,484,129,24,CREAM)
 	for i in frames.size():
 		plate(29+i*30,H-111,23,4,GOLD if i<=page else TEAL,Color.TRANSPARENT,2)
 	var choosing:bool=not reading and id in [Mara.FERRY,Mara.MAIL] and page==frames.size()-1
@@ -514,7 +525,7 @@ func battle_view() -> void:
 	var top:=by+54
 	var id:int=(3 if S.tutorial==1 else 30) if tut else foe_art(S.guard,S.chief)
 	var pw:=minf(238,by+9)
-	plate(0,0,540,by,Color("#162328"))
+	plate(0,0,540,by,Color("#dde6e9"))
 	foe_portrait=art(id,0,0,pw,by,false)
 	foe_portrait.pivot_offset=Vector2(pw*0.5,by*0.8)
 	if not tut and S.intent==1 and S.fx:
@@ -524,59 +535,59 @@ func battle_view() -> void:
 		windup.parallel().tween_property(foe_portrait,"modulate",Color("#ffc6b0"),0.5)
 		windup.tween_property(foe_portrait,"scale",Vector2.ONE,0.55).set_trans(Tween.TRANS_SINE)
 		windup.parallel().tween_property(foe_portrait,"modulate",Color.WHITE,0.55)
-	wash(pw-58,0,62,by,[Color(0.086,0.137,0.157,0),Color("#162328")],false)
-	wash(0,0,540,54,[Color(0.04,0.07,0.08,0.88),Color(0.04,0.07,0.08,0)])
-	label(l(Road.TOWNS[d]),19,7,386,36,21,Color("#ffe6b4"),true)
+	wash(pw-58,0,62,by,[Color(0.868,0.9,0.912,0),Color("#dde6e9")],false)
+	wash(0,0,540,54,[Color(0.85,0.887,0.9,0.88),Color(0.85,0.887,0.9,0)])
+	label(l(Road.TOWNS[d]),19,7,386,36,21,Color("#3b2b20"),true)
 	button("Ⅱ",466,8,56,48,func(): overlay="pause";render(),false,22)
 	var tx:=pw+1
 	var tw:=524-tx
 	var attack_y:=by-79
 	var name:=t("Детский фонарь","The child’s lantern") if tut else foe_name(S.guard,S.chief)
 	var name_size:=35
-	while name_size>18 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,name_size).x>tw-4:
+	while name_size>18 and DISPLAY_FACE.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(name_size*1.28)).x>tw-4:
 		name_size-=1
 	label(name,tx,42,tw-4,attack_y-77,name_size,CREAM,true)
 	if not tut:
 		var ratio:=clampf(float(S.enemy)/S.max_enemy,0,1)
-		plate(tx,attack_y-11,tw,8,Color("#392c2b"))
+		plate(tx,attack_y-11,tw,8,Color("#f5efe5"))
 		foe_track_w=tw
-		foe_fill=plate(tx,attack_y-11,maxf(0,tw*ratio),8,Color("#e57655"))
+		foe_fill=plate(tx,attack_y-11,maxf(0,tw*ratio),8,Color("#a64b30"))
 		var phase:=("   ·   "+t("Фаза ","Phase ")+str(S.phase)) if S.chief else ""
-		label("%d / %d"%[maxi(0,S.enemy),S.max_enemy]+phase,tx,attack_y-36,tw,25,19,Color("#d1cfb5"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		label("%d / %d"%[maxi(0,S.enemy),S.max_enemy]+phase,tx,attack_y-36,tw,25,19,Color("#423023"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 	else:
 		label(t("Первые шаги","First steps")+"   %d/3"%S.tutorial,tx,attack_y-37,tw,28,18,GOLD)
 	var damage:=g.forecast_damage()
-	var warning:=Color("#733c35") if S.intent==1 and not tut else Color("#41312f")
-	plate(tx-7,attack_y,tw+7,70,warning,Color("#946c50"),6)
-	if tut: stamp("flame",tx+1,attack_y+17,28,30,Color("#ffc380"))
+	var warning:=Color("#e3bab5") if S.intent==1 and not tut else Color("#f5f0e7")
+	plate(tx-7,attack_y,tw+7,70,warning,Color("#a67959"),6)
+	if tut: stamp("flame",tx+1,attack_y+17,28,30,Color("#885720"))
 	if tut:
 		var lines:=[t("Нужна искра","A spark will do"),t("Фитиль горит!","It’s burning!"),t("Капли для щипцов","Drops for the tongs")]
 		label(lines[S.tutorial-1],tx+38,attack_y+2,tw-45,64,22,CREAM,true)
 	else:
 		var intent:=t("Пробный замах","A practice swing") if S.practice and S.hits==0 else intent_text()
 		var intent_size:=23
-		while intent_size>15 and SIGN_FACE.get_string_size(intent,HORIZONTAL_ALIGNMENT_LEFT,-1,intent_size).x>tw-73: intent_size-=1
+		while intent_size>15 and SIGN_FACE.get_string_size(intent,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(intent_size*1.28)).x>tw-73: intent_size-=1
 		label(intent,tx+5,attack_y+3,tw-69,33,intent_size,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
-		plate(tx+tw-62,attack_y+10,1,49,Color("#846951"))
-		stamp("strike",tx+tw-54,attack_y+10,21,22,Color("#ffc380"))
+		plate(tx+tw-62,attack_y+10,1,49,Color("#9e7e61"))
+		stamp("strike",tx+tw-54,attack_y+10,21,22,Color("#885720"))
 		label(str(damage),tx+tw-36,attack_y+2,33,36,26,CREAM,false,HORIZONTAL_ALIGNMENT_CENTER,SIGN_FACE)
-		label(t("Урон","Damage"),tx+tw-62,attack_y+36,59,25,15,Color("#edc8a4"),false,HORIZONTAL_ALIGNMENT_CENTER)
+		label(t("Урон","Damage"),tx+tw-62,attack_y+36,59,25,15,Color("#402f23"),false,HORIZONTAL_ALIGNMENT_CENTER)
 		var threat:=t("Удар после твоего хода","Strikes after your move") if S.intent==1 else turn_phrase(S.intent)
-		var warning_label:=label(threat,tx+6,attack_y+35,tw-70,30,19,Color("#ffd399"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+		var warning_label:=label(threat,tx+6,attack_y+35,tw-70,30,19,Color("#3f2e22"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 		if S.intent==1 and S.fx:
 			var pulse:=warning_label.create_tween().set_loops()
 			pulse.tween_property(warning_label,"modulate",Color("#ffb286"),0.55)
 			pulse.tween_property(warning_label,"modulate",Color.WHITE,0.65)
-	plate(0,by,540,48,Color("#453b2e"),Color("#ad8857"),2)
+	plate(0,by,540,48,Color("#f5f0e7"),Color("#ab8654"),2)
 	var has_order:bool=not S.orders.is_empty()
 	stamp("flame",19,by+10,25,27)
-	label(goal_text(),54,by+1,395 if S.timed else 460,25 if has_order else 46,19 if has_order else 20,Color("#ffe6b5"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
+	label(goal_text(),54,by+1,395 if S.timed else 460,25 if has_order else 46,19 if has_order else 20,Color("#3a2b1f"),false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 	if has_order:
 		label(t("По желанию","Optional order"),54,by+24,117,22,15,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 		for i in S.orders.size():
 			var piece:=token(S.orders[i],173+i*24,by+24,22)
 			if i<S.orders_done: piece.modulate=Color("#829087")
-			elif i>S.orders_done: piece.modulate=Color("#b7b2a1")
+			elif i>S.orders_done: piece.modulate=Color(1,1,1,0.4)
 			if i==S.orders_done: plate(174+i*24,by+45,20,2,GOLD)
 		var payout_x:float=181+S.orders.size()*24
 		var payout:=t("→ талон в кузницу","→ forge voucher") if S.orders_done<S.orders.size() else t("✓ Талон за победу","✓ Voucher on victory")
@@ -591,7 +602,7 @@ func battle_view() -> void:
 			if not busy: hint(t("Собирай тройки по порядку. За готовый заказ кузнец даст одну вещь даром.","Match the colours in order. Finish the order and win a free item at the forge.")))
 	if S.timed:
 		timer_label=label(t("%d с","%d s")%ceili(S.timer),457,by+1,62,46,17,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
-	plate(15,top-5,510,510,Color("#584936"),GOLD,6,2)
+	plate(15,top-5,510,510,Color("#f6f2ea"),GOLD,6,2)
 	field=Field.new()
 	field.game=g
 	field.displayed=g.board.tiles.duplicate()
@@ -606,15 +617,15 @@ func battle_view() -> void:
 	field.tapped_cell.connect(tile_tap)
 	pos(field,20,top,500,500)
 	var foot:=top+511
-	plate(14,foot,512,76,Color("#243434"),Color("#75694f"),7,2)
+	plate(14,foot,512,76,Color("#f4efe4"),Color("#988967"),7,2)
 	art(0,20,foot+5,64,65,false)
-	stamp("heart",95,foot+9,24,24,Color("#e77964"))
+	stamp("heart",95,foot+9,24,24,Color("#a64330"))
 	label(t("Мара","Mara"),125,foot+3,75,31,20,CREAM,true)
 	label("%d / %d"%[S.hp,g.max_hp()],196,foot+4,85,31,19,CREAM,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	var bar_x:=98.0
 	var bar_w:=183.0
-	plate(bar_x,foot+40,bar_w,16,Color("#402e2c"),Color("#795746"),3)
-	var fill:=plate(bar_x+2,foot+42,maxf(1,(bar_w-4)*S.hp/g.max_hp()),12,Color("#e47961"))
+	plate(bar_x,foot+40,bar_w,16,Color("#f5f0e6"),Color("#a2745d"),3)
+	var fill:=plate(bar_x+2,foot+42,maxf(1,(bar_w-4)*S.hp/g.max_hp()),12,Color("#a64630"))
 	if hp_before>=0 and hp_before!=S.hp and S.fx:
 		var target:=fill.size.x
 		fill.size.x=maxf(1,(bar_w-4)*hp_before/g.max_hp())
@@ -623,10 +634,10 @@ func battle_view() -> void:
 		var exposed:=mini(S.hp,damage-S.armor)
 		var start:float=bar_x+2+(bar_w-4)*(S.hp-exposed)/g.max_hp()
 		var length:float=(bar_w-4)*exposed/g.max_hp()
-		plate(start,foot+42,length,12,Color("#f5b665"),Color.TRANSPARENT,2)
-	for i in range(1,4): plate(bar_x+i*bar_w/4,foot+42,2,12,Color("#71453a"))
-	plate(296,foot+9,1,55,Color("#54615a"))
-	var shield:=stamp("shield",308,foot+21,33,35,Color("#a3d8cc"))
+		plate(start,foot+42,length,12,Color("#885b20"),Color.TRANSPARENT,2)
+	for i in range(1,4): plate(bar_x+i*bar_w/4,foot+42,2,12,Color("#f8f4ed"))
+	plate(296,foot+9,1,55,Color("#76897f"))
+	var shield:=stamp("shield",308,foot+21,33,35,Color("#443224"))
 	label(t("Броня","Armour"),347,foot+6,91,26,16,MUTED)
 	label(str(S.armor),347,foot+29,83,40,26,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 	if armor_before>=0 and armor_before!=S.armor and S.fx:
@@ -649,7 +660,7 @@ func battle_view() -> void:
 		art(28+int(S.tool),29,H-62,40,40,false)
 		for i in 6:
 			var spacing:=18 if S.battle_bread else 35
-			plate(78+i*spacing,H-23,spacing-5,4,Color("#ffe19c") if S.charge>=6 or i<S.charge%6 else DEEP,Color.TRANSPARENT,2)
+			plate(78+i*spacing,H-23,spacing-5,4,Color("#3e2e22") if S.charge>=6 or i<S.charge%6 else DEEP,Color.TRANSPARENT,2)
 		toolbtn.button_down.connect(tool_pressed)
 		toolbtn.button_up.connect(func(): tool_down=0)
 		button(t("Памятка","Rules"),340,H-70,182,59,func(): open_rules(""))
@@ -660,7 +671,7 @@ func battle_view() -> void:
 				if g.eat_bread(): render()
 				else: hint(t("Мара сыта. Хлеб пригодится, когда здоровье упадёт.","Mara is full. Save the bread for when she is hurt.")),hungry,19)
 			if not hungry:
-				bread.add_theme_color_override("font_color",Color("#d9c7a3"))
+				bread.add_theme_color_override("font_color",Pal.tc(Color("#443124")))
 	else:
 		button(t("Отмена","Cancel"),23,H-70,190,57,func(): tool_mode=false;tool_target=-1;render())
 		var confirm:=button(t("Применить  −6","Use tool  −6"),225,H-70,292,57,confirm_tool,true)
@@ -696,8 +707,8 @@ func battle_view() -> void:
 		hint_space-=52
 	var hint_h:=clampf(hint_space,41,71)
 	var hint_y:=strip_top+maxf(0,(hint_space-hint_h)*0.45)
-	plate(23,hint_y+5,3,hint_h-10,Color("#a38155"))
-	tooltip=label(msg,36,hint_y,474,hint_h,18,Color("#e2dfc9"))
+	plate(23,hint_y+5,3,hint_h-10,Color("#a88557"))
+	tooltip=label(msg,36,hint_y,474,hint_h,18,Color("#3c2c20"))
 	hint_box=Vector2(474,hint_h)
 	var vitals:=Button.new()
 	vitals.flat=true
@@ -719,7 +730,7 @@ func relic_strip(y:float) -> void:
 		var id:int=S.relics[i]
 		var x:float=92+i*56
 		var lit:bool=id in fired
-		plate(x,y,48,44,Color("#3b3a2c") if lit else Color("#1b2b30"),Color("#ffd27f") if lit else Color("#5d5a48"),8,2 if lit else 1)
+		plate(x,y,48,44,Color("#f5f0e6") if lit else Color("#dfe7ea"),Color("#886420") if lit else Color("#f7f4ec"),8,2 if lit else 1)
 		relic_cutout(id,x+4,y+2,40)
 		var tap:=Button.new()
 		tap.flat=true
@@ -731,7 +742,7 @@ func relic_strip(y:float) -> void:
 			if not busy: hint(l(Road.RELICS[id][0])+" · "+l(Road.RELICS[id][1])))
 	var used:int=S.relics.size()
 	for j in range(used,g.max_relics()):
-		plate(92+j*56,y,48,44,Color(0,0,0,0),Color("#3e4a47"),8,1)
+		plate(92+j*56,y,48,44,Color(0.942,0.913,0.858,0),Color("#f6f2e9"),8,1)
 
 func hint(words:String) -> void:
 	tooltip.text=words
@@ -857,7 +868,7 @@ func animate_resolution(view) -> void:
 		await view.run_frame(f,0.13 if f.type=="match" else 0.16)
 	sound_player.pitch_scale=1.0
 	hit_foe(int(g.report.get("dealt",0)))
-	if chain>=3: await feedback(t("Каскад ×%d","Cascade ×%d")%chain,Color("#ffe19c"))
+	if chain>=3: await feedback(t("Каскад ×%d","Cascade ×%d")%chain,Color("#3e2e22"))
 	if g.report.get("lit",false): await feedback(t("Фонарь загорелся!","The lantern is lit!"),GOLD)
 	if g.report.has("counter"): await feedback(l(Guards.COUNTERS[g.report.counter]),GOLD)
 	if not S.get("procs",[]).is_empty():
@@ -866,7 +877,7 @@ func animate_resolution(view) -> void:
 		await feedback("✦  "+"  ·  ".join(tags),GOLD)
 	if g.report.get("charge",0)>0:
 		tone("charge")
-		await feedback(t("Заряд +","Charge +")+str(g.report.charge),Color("#8ed2dd"))
+		await feedback(t("Заряд +","Charge +")+str(g.report.charge),Color("#277581"))
 	if g.report.get("strike",false):
 		tone("strike")
 		var text_hit:=t("Здоровье −%d   ·   Щиты поглотили %d","Health −%d   ·   Blocked %d")%[g.report.lost,g.report.blocked]
@@ -880,9 +891,9 @@ func animate_resolution(view) -> void:
 			shake.tween_property(view,"position",base+Vector2(2,0),0.05)
 			shake.tween_property(view,"position",base,0.06)
 			Input.vibrate_handheld(90)
-		await feedback(text_hit,Color("#ffbda0"))
+		await feedback(text_hit,Color("#3e2d21"))
 		if g.report.get("stolen",0)>0: await feedback(t("Сорока унесла монеты: %d","Coins stolen: %d")%g.report.stolen,GOLD)
-		if g.report.get("drained",0)>0: await feedback(t("Жаба выпила заряд: %d","Charge drained: %d")%g.report.drained,Color("#8ed2dd"))
+		if g.report.get("drained",0)>0: await feedback(t("Жаба выпила заряд: %d","Charge drained: %d")%g.report.drained,Color("#277581"))
 	if g.report.get("phase",false) and S.screen=="battle": await feedback(t("Вторая фаза","Second phase"),GOLD)
 	busy=false
 	tap_guard=Time.get_ticks_msec()+150
@@ -898,8 +909,8 @@ func hit_foe(amount:int) -> void:
 	var drain:=foe_fill.create_tween()
 	drain.tween_property(foe_fill,"size:x",foe_track_w*ratio,0.3 if S.fx else 0.0).set_trans(Tween.TRANS_SINE)
 	var at:=foe_fill.position+Vector2(foe_track_w*0.55,-46)
-	var pop:=label("−%d"%amount,at.x,at.y,120,44,34,Color("#ffb38a"),true)
-	pop.add_theme_color_override("font_outline_color",Color("#2a1512"))
+	var pop:=label("−%d"%amount,at.x,at.y,120,44,34,Color("#884520"),true)
+	pop.add_theme_color_override("font_outline_color",Pal.tc(Color("#e3bbb5")))
 	pop.add_theme_constant_override("outline_size",6)
 	if S.fx:
 		var rise:=pop.create_tween()
@@ -988,10 +999,10 @@ func atlas_screen() -> void:
 			var line:=Line2D.new()
 			line.points=path.get_baked_points()
 			line.width=8 if outline else 3.5
-			line.default_color=Color("#453126") if outline else Color("#ffde88")
+			line.default_color=Pal.tc(Color("#f5f0e6") if outline else Color("#886b20"))
 			line.antialiased=true
 			canvas.add_child(line)
-	plate(origin.x-7,origin.y-7,14,14,Color("#ffe09b"),Color("#674731"),7,2)
+	plate(origin.x-7,origin.y-7,14,14,Color("#3f2e22"),Color("#f7f3eb"),7,2)
 	for i in choices.size():
 		var path:String=choices[i]
 		var details:=path_info(path)
@@ -1000,7 +1011,7 @@ func atlas_screen() -> void:
 		pin.tooltip_text=details[1]
 		pin.accessibility_name=details[1]
 		var cameo:=art(details[0],at.x-22,at.y-22,44,44,false)
-		if pin.disabled: cameo.modulate=Color("#818789")
+		if pin.disabled: cameo.modulate=Color(1,1,1,0.45)
 		round_glass(cameo)
 	label(l(Road.TOWNS[g.district()]),31,y+20,339,41,26,CREAM,true)
 	route_strip(y+22)
@@ -1014,14 +1025,14 @@ func atlas_screen() -> void:
 	elif S.step==2: ahead=t("В кузнице берут монеты. Дальше будет ещё одна остановка перед заставой.","The forge takes coins. There’s one more stop ahead before the gate.")
 	elif g.has_errand(): ahead=l(Road.ERRANDS[g.district()])+t(" Награда: 2 воска."," Reward: 2 wax.")
 	elif S.route==12 and S.step==0: ahead=t("В сумке письмо для Мары. Береги ремни: за перевалом его можно будет прочесть.","There’s a letter for Mara in the bag. Protect its straps and read it beyond the pass.")
-	map_note=label(ahead,32,y+63,476,70,19,Color("#d3d8c9"))
+	map_note=label(ahead,32,y+63,476,70,19,Color("#3e2d21"))
 	var cy:=y+143
 	for path in choices:
 		var a:=path_info(path)
 		row_card(a[0],a[1],a[2],cy,func():choose_path(path))
 		cy+=103
 	stamp("enamel",13,H-95,514,75)
-	stamp("heart",31,H-70,24,24,Color("#e47760"))
+	stamp("heart",31,H-70,24,24,Color("#a64530"))
 	label("%d / %d"%[S.hp,g.max_hp()],66,H-80,113,48,20,CREAM,true)
 	stamp("coin",201,H-70,24,24)
 	label(str(S.money),237,H-80,76,48,21,GOLD,true)
@@ -1031,7 +1042,7 @@ func atlas_screen() -> void:
 func route_strip(y:float) -> void:
 	var x0:=318.0
 	var gap:=44.0
-	plate(x0+10,y+18,gap*4,3,Color("#6d5a3e"))
+	plate(x0+10,y+18,gap*4,3,Color("#f8f4ed"))
 	for i in 5:
 		var cx:=x0+10+i*gap
 		var here:bool=i==S.step
@@ -1039,12 +1050,12 @@ func route_strip(y:float) -> void:
 		if i==4:
 			var chief:bool=S.route>=24 or S.route%3==2 or S.route==0
 			var face:=art((4 if chief else 16)+g.district(),cx-17,y+2,34,34,false)
-			if not done and not here: face.modulate=Color("#a9a9a0")
+			if not done and not here: face.modulate=Color(1,1,1,0.5)
 			round_glass(face)
 			continue
 		var r:=13.0 if here else 9.0
-		plate(cx-r,y+19-r,2*r,2*r,GOLD if done else (Color("#ffe6a5") if here else Color("#1c3038")),Color("#6d4f31") if not here else Color("#fff3c9"),int(r),2)
-		if i==3 and not done: stamp("seal",cx-8,y+11,16,16,Color("#e0a26c"))
+		plate(cx-r,y+19-r,2*r,2*r,GOLD if done else (Color("#3d2d21") if here else Color("#e1e8eb")),Color("#f7f3ec") if not here else Color("#37281e"),int(r),2)
+		if i==3 and not done: stamp("seal",cx-8,y+11,16,16,Color("#a66730"))
 
 func choose_path(path:String) -> void:
 	if S.screen!="map": return
@@ -1082,17 +1093,17 @@ func rewards() -> void:
 	var replacing:bool=S.screen=="replace"
 	var items:Array=S.relics if replacing else S.reward
 	var tray_bottom:=H-(510 if replacing else 445)
-	var base:=Color("#1c2929")
+	var base:=Color("#f3ede2")
 	plate(0,0,540,H,base)
 	scene_picture(preload("res://art/relic_case.webp"),0,0,540,tray_bottom+45)
-	wash(0,0,540,141,[Color(0.06,0.07,0.065,0.89),Color(0.06,0.07,0.065,0)])
+	wash(0,0,540,141,[Color(0.948,0.922,0.872,0.89),Color(0.948,0.922,0.872,0)])
 	var starter:bool=S.starter_drawer and not replacing
-	label(t("Первая реликвия","Your first relic") if starter else t("Ящик с товарами","The relic drawer"),26,18,415,58,35,Color("#fff0cc"),true)
+	label(t("Первая реликвия","Your first relic") if starter else t("Ящик с товарами","The relic drawer"),26,18,415,58,35,Color("#37281d"),true)
 	quiet_button("Ⅱ",465,18,53,51,func():overlay="pause";render())
 	var heading:=t("Выбери одну вещь в дорогу","Choose one for the road")
 	if starter: heading=t("На что сделаем ставку в этом забеге?","How will you fight on this run?")
 	if replacing: heading=t("Что оставим ради «%s»?","What will you trade for %s?")%l(Road.RELICS[S.pending][0])
-	label(heading,28,79,475,48,20,Color("#f1d6ac"))
+	label(heading,28,79,475,48,20,Color("#3e2e21"))
 	if items.is_empty():
 		button(t("Перевязать раны  +8","Restock medicine  +8"),25,H-100,490,65,func():g.claim(-1);render(),true)
 		return
@@ -1116,8 +1127,8 @@ func rewards() -> void:
 		b.decoration=false
 		b.accessibility_name=l(Road.RELICS[id][0])
 		for state in ["normal","hover","pressed"]:
-			var bg:=Color("#324041") if picked else Color("#202c2e")
-			var frame:=skin(bg.lightened(0.06) if state=="pressed" else bg,Color("#edc184") if picked else Color("#665444"),9,2 if picked else 1)
+			var bg:=Color("#f5f0e7") if picked else Color("#f4eee3")
+			var frame:=skin(bg.lightened(0.06) if state=="pressed" else bg,Color("#885d20") if picked else Color("#f8f4ed"),9,2 if picked else 1)
 			frame.corner_detail=1
 			b.add_theme_stylebox_override(state,frame)
 		var side:=54 if starter else 77
@@ -1125,17 +1136,17 @@ func rewards() -> void:
 		if starter:
 			var styles:=[t("Ответный удар","Riposte"),t("Особые фишки","Special tiles"),t("Каскады","Cascades")]
 			label(styles[i],x+4,rail+55,tile_w-8,25,15,CREAM,false,HORIZONTAL_ALIGNMENT_CENTER,SIGN_FACE)
-		if picked: plate(x+39,rail+82,41,3,Color("#f2c07b"))
+		if picked: plate(x+39,rail+82,41,3,Color("#885c20"))
 	var tag_y:=rail+106
 	stamp("tag",21,tag_y,497,211)
-	label(l(Road.RELICS[inspected_relic][0]),62,tag_y+16,429,49,29,Color("#5e3325"),true)
-	label(l(Road.RELICS[inspected_relic][1]),45,tag_y+68,452,78,21,Color("#302d29"))
-	label(l(Road.RELIC_EXAMPLES[inspected_relic]),45,tag_y+148,451,56,17,Color("#6b4531"))
+	label(l(Road.RELICS[inspected_relic][0]),62,tag_y+16,429,49,29,COPPER,true)
+	label(l(Road.RELICS[inspected_relic][1]),45,tag_y+68,452,78,21,CREAM)
+	label(l(Road.RELIC_EXAMPLES[inspected_relic]),45,tag_y+148,451,56,17,MUTED)
 	var sy:=tag_y+225
-	label(t("В сумке","In the bag"),35,sy,140,38,19,Color("#d0c0a3"))
+	label(t("В сумке","In the bag"),35,sy,140,38,19,Color("#453325"))
 	for j in g.max_relics():
-		var col:=Color("#dcb378") if j<S.relics.size() else Color("#344444")
-		plate(144+17*j,sy+13,11,11,col,Color("#9a8463"),4)
+		var col:=Color("#865d23") if j<S.relics.size() else Color("#f5f1e8")
+		plate(144+17*j,sy+13,11,11,col,Color("#9b8564"),4)
 	if replacing: button(t("Оставить свой набор","Keep my relics"),26,H-150,488,49,func():g.replace_relic(-1);inspected_relic=-1;render())
 	var pick:=button(t("Заменить реликвию","Trade relics") if replacing else t("Взять в дорогу","Pack this relic"),26,H-91,488,65,func():
 		var chosen:=inspected_relic
@@ -1145,10 +1156,10 @@ func rewards() -> void:
 		render(),true,24)
 	pick.add_theme_font_override("font",DISPLAY_FACE)
 	for state in ["normal","hover","pressed"]:
-		var brass:=Color("#b28a52") if state=="pressed" else (Color("#edc88a") if state=="hover" else Color("#dcaf70"))
-		pick.add_theme_stylebox_override(state,skin(brass,Color("#76532e"),8,3))
-		pick.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("#302621"))
-	stamp("seal",49,H-74,31,31,Color("#68462a"))
+		var wash_col:=Color("#dcb57a") if state=="pressed" else (Color("#f0d4a4") if state=="hover" else Color("#e8c690"))
+		pick.add_theme_stylebox_override(state,skin(wash_col,INK_LINE,8,2))
+		pick.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Pal.tc(CREAM))
+	stamp("seal",49,H-74,31,31,COPPER)
 
 func result_screen() -> void:
 	var won:bool=S.screen=="victory"
@@ -1192,7 +1203,7 @@ func result_screen() -> void:
 	stamp("seal",28,y+124,31,31)
 	label(pay,72,y+115,423,46,22,GOLD)
 	if not won:
-		label(defeat_advice(),27,y+160,485,72,19,Color("#e9d3a8"))
+		label(defeat_advice(),27,y+160,485,72,19,Color("#402f23"))
 		var goal:=next_purchase()
 		if goal!="": label(goal,27,y+234,485,36,18,MUTED)
 	var best:=-1
@@ -1221,8 +1232,8 @@ func result_screen() -> void:
 		elif bakery: place=t("Пекарня, паром или перевал","Bakery, ferry or mountain pass")
 		stamp("page",23,H-200,494,93)
 		art(picture,33,H-188,67,65,false)
-		label(dest,113,H-188,380,28,16,Color("#80523d"))
-		label(place,113,H-160,380,41,20,DEEP,true)
+		label(dest,113,H-188,380,28,16,Color("#915d45"))
+		label(place,113,H-160,380,41,20,CREAM,true)
 	if not won: button(t("Зайти в мастерскую","Visit the workshop"),24,H-160,492,52,func():S.screen="shop";g.persist();render())
 	var next:=t("К развилке","Choose a road")
 	if won and g.bakery_gift(): next=t("Выбрать реликвию","Choose a relic")
@@ -1239,7 +1250,7 @@ func fight_summary(y:float) -> void:
 	var cells:=[[t("Урон","Dealt"),str(S.get("dealt",0))],[t("Ударов","Strikes"),str(S.get("hits",0))],[t("Потеряно","Health lost"),str(S.get("lost_hp",0))],[t("Каскад","Best chain"),"×%d"%maxi(1,S.get("fight_waves",1))]]
 	for i in 4:
 		var x:=26+i*123
-		plate(x,y,115,44,Color("#1c3038"),Color("#4f5d55"),6)
+		plate(x,y,115,44,Color("#e1e8eb"),Color("#f8f4ed"),6)
 		label(cells[i][0],x+8,y,100,22,14,MUTED)
 		label(cells[i][1],x+8,y+19,100,25,20,CREAM,false,HORIZONTAL_ALIGNMENT_LEFT,SIGN_FACE)
 
@@ -1267,7 +1278,7 @@ func workshop() -> void:
 	# One lantern under the awning for every town that has its fire back.
 	for i in 8:
 		var lamp:=token(5,236+i*35,y+16,34)
-		if i>=S.letters.size(): lamp.modulate=Color(0.5,0.55,0.56,0.8)
+		if i>=S.letters.size(): lamp.modulate=Color(1,1,1,0.35)
 	var tabs:=[t("Инструменты","Tools"),t("Улучшения","Upgrades")]
 	for i in 2:
 		var tab:=button(tabs[i],24+i*248,y+66,244,48,func():shop_tab=i;render(),shop_tab==i,20)
@@ -1294,7 +1305,7 @@ func workshop_tools(y:float) -> void:
 		b.accessibility_name=l(Road.TOOLS[i])
 		b.disabled=not unlocked
 		var tool_image:=art(28+i,x+9,shelf+47,140,68,false)
-		if not unlocked: tool_image.modulate=Color("#778280")
+		if not unlocked: tool_image.modulate=Color(1,1,1,0.45)
 		var words:=l(Road.TOOLS[i]) if unlocked else t("Нужен ремонт","Needs repair")
 		label(words,x+5,shelf+116,148,37,17,CREAM if unlocked else MUTED,false,HORIZONTAL_ALIGNMENT_CENTER)
 	if S.repairs>=3:
@@ -1320,12 +1331,12 @@ func workshop_upgrades(y:float) -> void:
 		b.disabled=cost<0 or S.wax<cost
 		b.accessibility_name=names[key][0]
 		if icons[key]=="": token(3,38,cy+12,44)
-		else: stamp(icons[key],40,cy+14,40,40,Color("#e77964") if key=="hull" else GOLD)
+		else: stamp(icons[key],40,cy+14,40,40,Color("#a64330") if key=="hull" else GOLD)
 		label(names[key][0],96,cy+4,300,32,21,CREAM if cost>=0 else MUTED,true)
-		label(names[key][1],96,cy+34,300,28,17,Color("#d3d8c9"))
+		label(names[key][1],96,cy+34,300,28,17,Color("#3e2d21"))
 		for k in levels:
-			plate(410+k*16,cy+12,11,11,GOLD if k<level else Color("#344444"),Color("#9a8463"),4)
-		label(t("Готово","Done") if cost<0 else "◈ %d"%cost,400,cy+28,104,34,20,MUTED if cost<0 else (GOLD if S.wax>=cost else Color("#b89a7a")),true,HORIZONTAL_ALIGNMENT_RIGHT)
+			plate(410+k*16,cy+12,11,11,GOLD if k<level else Color("#f5f1e8"),Color("#9b8564"),4)
+		label(t("Готово","Done") if cost<0 else "◈ %d"%cost,400,cy+28,104,34,20,MUTED if cost<0 else (GOLD if S.wax>=cost else Color("#a68159")),true,HORIZONTAL_ALIGNMENT_RIGHT)
 		cy+=76
 	if S.get("best_endless",0)>0:
 		label(t("Рекорд бесконечной дороги: %d","Endless road record: %d")%S.best_endless,30,cy,478,32,19,GOLD)
@@ -1351,14 +1362,14 @@ func camp_link(words:String,detail:String,icon:int,y:float,action:Callable) -> v
 	link.decoration=false
 	link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	for state in ["normal","hover","pressed"]:
-		var bg:=Color("#1c3642") if state=="normal" else Color("#345565")
-		var style:=skin(bg,Color("#95805b"),12,1)
+		var bg:=Color("#e2e9ec") if state=="normal" else Color("#ebf0f2")
+		var style:=skin(bg,Color("#9e8861"),12,1)
 		style.content_margin_left=96
 		style.content_margin_bottom=25
 		link.add_theme_stylebox_override(state,style)
 	link.add_theme_font_override("font",DISPLAY_FACE)
 	round_glass(art(icon,39,y+12,57,57,false))
-	label(detail,122,y+41,326,29,17,Color("#c8caba"))
+	label(detail,122,y+41,326,29,17,Color("#423124"))
 	label("›",465,y+3,35,70,33,GOLD,false,HORIZONTAL_ALIGNMENT_CENTER)
 
 func camp_toggle(words:String,key:String,y:float) -> void:
@@ -1371,30 +1382,31 @@ func camp_toggle(words:String,key:String,y:float) -> void:
 	row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	row.add_theme_font_override("font",SIGN_FACE)
 	row.add_theme_font_size_override("font_size",22)
-	row.add_theme_color_override("font_color",CREAM)
-	row.add_theme_color_override("font_pressed_color",CREAM)
+	row.add_theme_color_override("font_color",Pal.tc(CREAM))
+	row.add_theme_color_override("font_pressed_color",Pal.tc(CREAM))
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var bg:=Color(0,0,0,0) if state in ["normal","pressed"] else Color("#23383a")
+		var bg:=Color(0.942,0.913,0.858,0) if state in ["normal","pressed"] else Color("#e2ebec")
 		row.add_theme_stylebox_override(state,skin(bg,Color.TRANSPARENT,3,0))
 	row.toggled.connect(func(enabled:bool):
 		S[key]=enabled
+		if key=="dark": S.theme_chosen=true
 		g.persist()
 		tone("tap")
 		render())
 	pos(row,30,y,480,55)
-	plate(37,y+55,466,1,Color("#3a4b49"))
+	plate(37,y+55,466,1,Color("#f6f2e9"))
 
 func pause_screen() -> void:
 	var fighting:bool=S.screen=="battle"
-	var y:=H-444.0-(94.0 if fighting else 0.0)
-	var base:=Color("#172e39")
+	var y:=H-501.0-(94.0 if fighting else 0.0)
+	var base:=Color("#e0e7ea")
 	var side:=minf(430,y-129)
 	var py:=(y-98-side)*0.5
-	wash(16,16,508,y-22,[Color("#294652"),Color("#112732")])
+	wash(16,16,508,y-22,[Color("#e7ecef"),Color("#dee5e9")])
 	var portrait:=scene_picture(preload("res://art/awning_rest.webp"),(540-side)/2,py+5,side,side)
 	round_glass(portrait)
 	if S.fx: fireflies(Rect2(248,py+side*0.62,42,side*0.14))
-	label(t("Передышка","A moment’s rest"),25,y-88,490,65,41,Color("#f4d9a1"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	label(t("Передышка","A moment’s rest"),25,y-88,490,65,41,Color("#3f2e22"),true,HORIZONTAL_ALIGNMENT_CENTER)
 	for x in [32,428]: stamp("hinge",x,y-12,80,10)
 	camp_link(t("Дорожный журнал","Road journal"),t("Письма и истории с дороги","Letters and roadside stories"),27,y,func():overlay="journal";render())
 	var controls:=y+96
@@ -1403,6 +1415,8 @@ func pause_screen() -> void:
 		controls+=94
 	camp_toggle(t("Звук","Sound"),"sound",controls)
 	camp_toggle(t("Тряска и вспышки","Shake and flashes"),"fx",controls+57)
+	camp_toggle(t("Тёмная тема","Dark theme"),"dark",controls+114)
+	controls+=57
 	label(t("Язык","Language"),37,controls+121,133,53,22,CREAM)
 	for i in 2:
 		var words:String=["Русский","English"][i]
@@ -1411,10 +1425,10 @@ func pause_screen() -> void:
 		lang.decoration=false
 		for state in ["normal","hover","pressed"]:
 			var chosen:bool=S.lang==i
-			var bg:=Color("#4b584b") if chosen else base
+			var bg:=Color("#f7f4ec") if chosen else base
 			if state=="pressed": bg=bg.lightened(0.12)
-			lang.add_theme_stylebox_override(state,skin(bg,GOLD if chosen else Color("#48615c"),4,1))
-		lang.add_theme_color_override("font_color",Color("#ffe4ab") if S.lang==i else MUTED)
+			lang.add_theme_stylebox_override(state,skin(bg,GOLD if chosen else Color("#f8f4ed"),4,1))
+		lang.add_theme_color_override("font_color",Pal.tc(Color("#3c2c20") if S.lang==i else MUTED))
 	label(t("Сложность","Difficulty"),37,controls+178,150,53,22,CREAM)
 	var levels:=[t("Очаг","Hearth"),t("Дорога","Road"),t("Буря","Storm")]
 	for i in 3:
@@ -1425,10 +1439,10 @@ func pause_screen() -> void:
 		level.decoration=false
 		var chosen:bool=int(S.get("difficulty",1))==i
 		for state in ["normal","hover","pressed"]:
-			var bg:=Color("#4b584b") if chosen else base
+			var bg:=Color("#f7f4ec") if chosen else base
 			if state=="pressed": bg=bg.lightened(0.12)
-			level.add_theme_stylebox_override(state,skin(bg,GOLD if chosen else Color("#48615c"),4,1))
-		level.add_theme_color_override("font_color",Color("#ffe4ab") if chosen else MUTED)
+			level.add_theme_stylebox_override(state,skin(bg,GOLD if chosen else Color("#f8f4ed"),4,1))
+		level.add_theme_color_override("font_color",Pal.tc(Color("#3c2c20") if chosen else MUTED))
 	button(t("Продолжить","Continue")+"   ›",26,controls+251,488,66,func():overlay="";render(),true,24)
 
 func open_rules(origin:String) -> void:
@@ -1441,7 +1455,7 @@ func open_rules(origin:String) -> void:
 func show_rules() -> void:
 	var py:=minf(495,H-631)
 	var d:=g.district()
-	var colors:=[Color("#ec9663"),Color("#b9c8cf"),Color("#adcd76"),Color("#72d2d3"),Color("#e7bd60")]
+	var colors:=[Color("#a65c30"),Color("#423023"),Color("#789d39"),Color("#33a2a3"),Color("#a68130")]
 	var pieces:=[t("Угли","Coals"),t("Щиты","Shields"),t("Листья","Leaves"),t("Капли","Drops"),t("Шестерни","Gears")]
 	var specials:=[t("Луч","Beam"),t("Взрыв","Blast"),t("Призма","Prism")]
 	var item:=clampi(rules_item,0,4)
@@ -1459,7 +1473,7 @@ func show_rules() -> void:
 		picture=foe_art(S.guard,S.chief)
 		name=foe_name(S.guard,S.chief)
 		detail=l(Road.TOWNS[d])
-		ink=Color("#e5a078")
+		ink=Color("#884620")
 	elif rules_tab==3:
 		picture=28+int(S.tool)
 		name=l(Road.TOOLS[S.tool])
@@ -1468,7 +1482,7 @@ func show_rules() -> void:
 	# The top of the case holds the current specimen, with controls on the shelf below.
 	var interior:=art(31,8,7,524,py-77,false)
 	interior.modulate=Color("#686064")
-	wash(8,7,524,py-77,[Color("#101e2799"),Color("#10252be8")],false)
+	wash(8,7,524,py-77,[Color("#dce3e899"),Color("#dde6e8e8")],false)
 	label(t("Памятка Мары","Mara’s field guide"),28,15,486,50,31,CREAM,true)
 	var side:=clampf(py-162,106,210)
 	var cy:=(py-64+65)*0.5
@@ -1489,7 +1503,7 @@ func show_rules() -> void:
 		var tab:=button(tabs[i],15+i*128,py-62,124,52,func():rules_tab=i;rules_item=0;render(),rules_tab==i,21)
 		tab.decoration=false
 	stamp("enamel",10,py,520,H-py-104)
-	wash(20,py+10,500,H-py-124,[Color("#233e46"),Color("#122831")])
+	wash(20,py+10,500,H-py-124,[Color("#e4ebed"),Color("#dee6e9")])
 	match rules_tab:
 		0: guide_tiles(py)
 		1: guide_specials(py)
@@ -1505,7 +1519,7 @@ func guide_tiles(y:float) -> void:
 		b.accessibility_name=names[i]
 		token(i,41+i*98,y+32,63)
 	var i:=clampi(rules_item,0,4)
-	plate(29,y+131,482,124,Color("#172c32"),Color("#9a7a4c"),14,2)
+	plate(29,y+131,482,124,Color("#dfe7ea"),Color("#ab8754"),14,2)
 	label(t("Три в ряд","Three in a row"),50,y+141,442,41,24,GOLD,true)
 	for k in 3: token(i,48+k*51,y+188,46)
 	var effects:=[t("%d урона","%d damage")%g.coal_hit(3*g.coal_damage()),t("+%d брони","%d armour")%(5 if 0 in S.relics else 3),t("до 3 здоровья","up to 3 health"),t("до 3 заряда","up to 3 charge"),t("+3 монеты","3 coins")]
@@ -1534,7 +1548,7 @@ func guide_specials(y:float) -> void:
 	for point in patterns[i]:
 		var x:float=34+point[0]*52
 		var ty:float=y+144+point[1]*50
-		plate(x,ty,49,49,TEAL,Color("#9a8159"),5)
+		plate(x,ty,49,49,TEAL,Color("#a2875d"),5)
 		token([0,2,3][i],x+1,ty+1,47)
 	var preview:=Control.new()
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1546,7 +1560,7 @@ func guide_specials(y:float) -> void:
 			var idx:=row*5+col
 			var sample_color: int=(col*2+row)%5
 			var square:=ColorRect.new()
-			square.color=Color("#354b4a")
+			square.color=Pal.tc(Color("#f6f1e8"))
 			square.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			preview.add_child(square)
 			square.position=Vector2(col,row)*30
@@ -1570,8 +1584,8 @@ func guide_specials(y:float) -> void:
 
 func guide_enemy(y:float) -> void:
 	var d:=g.district()
-	plate(29,y+26,482,139,Color("#382e2b"),Color("#bd8861"),14,2)
-	stamp("strike",45,y+46,41,43,Color("#e8a56c"))
+	plate(29,y+26,482,139,Color("#f5efe5"),Color("#97643f"),14,2)
+	stamp("strike",45,y+46,41,43,Color("#885020"))
 	label(intent_text(),104,y+37,383,56,26,CREAM,true)
 	label(turn_phrase(S.intent)+t("   ·   Урон %d","   ·   %d damage")%g.forecast_damage(),104,y+102,382,47,21,GOLD)
 	label(l(Road.RULES[d]),36,y+185,466,111,24,CREAM)
@@ -1587,7 +1601,7 @@ func guide_enemy(y:float) -> void:
 
 func guide_pack(y:float) -> void:
 	var id:int=S.tool
-	plate(29,y+26,482,98,Color("#193239"),Color("#8b7954"),14,2)
+	plate(29,y+26,482,98,Color("#e0e8eb"),Color("#9f8a60"),14,2)
 	token(3,40,y+41,61)
 	label(t("Применений · %d","Uses ready · %d")%int(S.charge/6),117,y+31,365,45,26,CREAM,true)
 	label(t("Заряд %d/18 · за применение 6","Charge %d/18 · each use costs 6")%S.charge,118,y+76,365,34,19,GOLD)
@@ -1637,17 +1651,17 @@ func journal() -> void:
 		if featured:
 			stamp("page",35,cy+3,470,height-13)
 			stamp("seal",48,cy+19,40,40)
-			label(name,99,cy+10,383,50,27,DEEP,true)
+			label(name,99,cy+10,383,50,27,CREAM,true)
 			var frames:=comic_frames(id)
 			var frame:Array=frames[0] if id<0 else frames.back()
-			var words:=label(str(frame[1+S.lang]),54,cy+62,430,height-105,21,Color("#513d32"))
+			var words:=label(str(frame[1+S.lang]),54,cy+62,430,height-105,21,CREAM)
 			words.add_theme_font_override("font",TEXT_FACE)
-			label(t("Раскрыть  ›","Unfold  ›"),54,cy+height-49,425,32,18,Color("#795033"),true,HORIZONTAL_ALIGNMENT_RIGHT)
+			label(t("Раскрыть  ›","Unfold  ›"),54,cy+height-49,425,32,18,COPPER,true,HORIZONTAL_ALIGNMENT_RIGHT)
 		else:
 			stamp("seal",45,cy+17,37,37)
 			label(name,99,cy+7,346,56,23,CREAM,true)
 			label("›",451,cy+8,40,55,29,GOLD,true)
-		plate(32,cy+height-6,476,5,Color("#b28f5b"))
+		plate(32,cy+height-6,476,5,Color("#927344"))
 		cy+=height+15
 	if pages>1: button(t("Ящик","Drawer")+"  %d / %d   ›"%[journal_page+1,pages],25,H-155,490,47,func():journal_page=(journal_page+1)%pages;render())
 	button(t("К привалу","Back to camp"),25,H-90,490,64,func():overlay="pause";render(),true)
@@ -1658,7 +1672,7 @@ func finale() -> void:
 	room(11 if choosing else 24+int(S.ending),t("Наше обещание","Our promise") if choosing else t("Рассвет","Daybreak"),t("Последняя страница","The last page"),ah,"flame",false)
 	stamp("page",13,ah+9,514,177)
 	var words:=t("«Если понесём огонь дальше, кто останется у детских кроватей?» Ян вложил Маре в ладонь ключ от колпака.","“If we carry the flame on, who will keep watch over the cradles?” Jan put the key to the dome in Mara’s hand.") if choosing else l(Road.ENDINGS[S.ending])
-	label(words,34,ah+19,471,145,24,DEEP,true)
+	label(words,34,ah+19,471,145,24,CREAM,true)
 	if choosing:
 		if S.decisions.has(Mara.MAIL):
 			var reply:=t("У кроватки лежала знакомая жестянка с фитилями. Ещё полная.","The familiar wick tin stood beside the cradle. Still nearly full.") if S.decisions[Mara.MAIL]==0 else t("Сестра узнала Яна. «Сегодня моя смена. Ступайте, я побуду с ними».","The nurse recognised Jan. “My shift tonight. Go on. I’ll stay with them.”")
@@ -1681,10 +1695,10 @@ func colophon() -> void:
 	var notes:=RichTextLabel.new()
 	notes.add_theme_font_override("normal_font",TEXT_FACE)
 	notes.add_theme_font_size_override("normal_font_size",19)
-	notes.add_theme_color_override("default_color",CREAM)
+	notes.add_theme_color_override("default_color",Pal.tc(CREAM))
 	notes.selection_enabled=true
-	notes.text=t("Игра создана на Godot Engine. Иллюстрации для лавки, городов и героев сделаны с помощью генерации изображений.\n\nШрифты лавки — Alegreya SC, Philosopher и Kurale.\n\nЛицензии\n\n","Built with Godot Engine. The shop, towns and characters were illustrated with the help of image generation.\n\nThe shop is lettered in Alegreya SC, Philosopher and Kurale.\n\nLicences\n\n")
-	notes.text+=Engine.get_license_text()+"\n\nAlegreya SC · Philosopher · Kurale\n"+FileAccess.get_file_as_string("res://art/type/OFL.txt")
+	notes.text=t("Игра создана на Godot Engine. Иллюстрации для лавки, городов и героев сделаны с помощью генерации изображений.\n\nШрифты лавки — Caveat и Lora.\n\nЛицензии\n\n","Built with Godot Engine. The shop, towns and characters were illustrated with the help of image generation.\n\nThe shop is lettered in Caveat and Lora.\n\nLicences\n\n")
+	notes.text+=Engine.get_license_text()+"\n\nCaveat · Lora\n"+FileAccess.get_file_as_string("res://art/type/OFL.txt")
 	pos(notes,29,y+99,482,H-y-213)
 	button(t("К эпилогу","Back to the epilogue"),25,H-90,490,64,back,true)
 

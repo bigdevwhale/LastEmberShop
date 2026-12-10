@@ -29,6 +29,7 @@ No ads, no purchases, no internet.
 - **The workshop.** Wax from every win repairs tools and buys upgrades. A lantern lights up on the awning for every town that gets its fire back.
 - **The story.** Letters from the towns, Mara's memories of Jan, two choices along the way and two endings, then the endless road.
 - **Three difficulties.** Hearth, Road and Storm, switchable in the pause menu.
+- **Light and dark.** A paper sketchbook by day and a night theme, following the phone or set in the pause menu.
 
 ## Build
 
@@ -44,4 +45,4 @@ Export with the Android preset in `export_presets.cfg`.
 
 ## License
 
-MIT. Fonts: Alegreya SC, Philosopher and Kurale (SIL OFL). Pictures were painted with the help of a neural network.
+MIT. Fonts: Caveat and Lora (SIL OFL). Pictures were painted with the help of a neural network.

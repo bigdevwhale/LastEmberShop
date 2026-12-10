@@ -6,6 +6,18 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [2.1.0] - 2026-12-10
+
+- New look: every picture is redrawn in pen and ink with watercolour, from Mara and Mallow to the guards, the tiles and the 16 relics.
+- The interface is now a sketchbook page: paper cards outlined in ink, handwritten headings, a board ruled like a sheet of paper.
+- Dark theme. Turn it on in the pause menu; on the first launch the game follows the phone's setting.
+
+<!-- tg
+«Лавка последнего огня» 2.1.0 – игру полностью перерисовали: теперь это тушь и акварель, как в дорожном скетчбуке.
+Интерфейс тоже стал бумажным, с рукописными заголовками.
+Появилась тёмная тема: она включается в паузе, а при первом запуске игра берёт её из настроек телефона.
+-->
+
 ## [2.0.0] - 2026-12-10
 
 First public release.
