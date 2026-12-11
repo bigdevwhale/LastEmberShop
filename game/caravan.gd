@@ -37,7 +37,7 @@ func fresh() -> void:
 		"route":0,"step":0,"endless":0,"hp":MAX_HP,"armor":0,"money":0,"charge":6,"relics":[],
 		"stats":{},"run_wax":0,"turn":0,"tutorial":0,"run_active":false,"last_path":"road",
 		"won":0,"timed":false,"timer":0.0,"bonus":0,"reward":[],"tiles":[],"rng":board.rng.state,
-		"difficulty":1,"upgrades":{},"best_endless":0,"offers":[],"served":[],"next_charge":0,"next_heal":0}
+		"difficulty":1,"upgrades":{},"best_endless":0,"offers":[],"served":[],"next_charge":0,"next_heal":0,"tips":[]}
 	s.time_log=[0.0,0.0,0.0,0.0]
 	new_run(false)
 	s.screen = "comic"
@@ -81,7 +81,7 @@ func restore() -> bool:
 	s.merge({"vouchers":0,"order_paid":false,"starter_drawer":false,"packed_bread":false,"battle_bread":false},false)
 	s.merge({"dark":false,"theme_chosen":false})
 	s.merge({"difficulty":1,"upgrades":{},"best_endless":0,"dealt":0,"lost_hp":0,"fight_waves":0},false)
-	s.merge({"ember":true,"offers":[],"served":[],"next_charge":0,"next_heal":0},false)
+	s.merge({"ember":true,"offers":[],"served":[],"next_charge":0,"next_heal":0,"tips":[]},false)
 	board.tiles = s.tiles.duplicate()
 	board.rng.state = s.rng
 	return true

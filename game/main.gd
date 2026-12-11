@@ -27,6 +27,8 @@ var DISPLAY_FACE:Font=Fonts.display
 var SIGN_FACE:Font=Fonts.sign
 var TEXT_FACE:Font=Fonts.text
 var overlay := ""
+# the key of the first-visit note on screen, if one is open
+var tip_open := ""
 var rules_tab := 0
 var rules_item := 0
 var inspected_relic := -1
@@ -122,6 +124,9 @@ func _input(event:InputEvent) -> void:
 
 func back() -> void:
 	if busy: return
+	if tip_open!="" and overlay=="":
+		close_tip()
+		return
 	if overlay=="rules": overlay=rules_from
 	elif overlay=="read": overlay="journal"
 	elif overlay=="journal": overlay="pause"
@@ -339,6 +344,7 @@ func render() -> void:
 	bubble=null
 	bubble_text=null
 	timer_label=null
+	tip_open=""
 	canvas=Control.new()
 	add_child(canvas)
 	var sc:=minf(size.x/540.0,size.y/960.0)
@@ -372,6 +378,56 @@ func render() -> void:
 		"victory","defeat": result_screen()
 		"shop": workshop()
 		"choice","credits": finale()
+	first_visit_tip()
+
+# A short note the first time Mara reaches the road atlas, the forge, the workshop and the relic drawer:
+# what coins, wax and relics are for, and where each is spent.
+func first_visit_tip() -> void:
+	var key:String={"map":"map","forge":"forge","shop":"shop","reward":"reward"}.get(str(S.screen),"")
+	if key=="" or key in S.get("tips",[]): return
+	var heading:=""
+	var lines:=[]
+	match key:
+		"map":
+			heading=t("Монеты и воск","Coins and wax")
+			lines=[["coin",t("Монеты дают шестерни в бою. Их тратят в кузнице по дороге и у прилавка в конце маршрута. В новый забег монеты не переходят.","Gears in a fight give coins. Spend them at the forge on the road and at the counter when a route ends. Coins don’t carry into a new run.")],
+				["seal",t("Воск дают за каждую победу. Он остаётся навсегда: в мастерской на него чинят инструменты и покупают улучшения.","Every victory earns wax. It is yours to keep: in the workshop it mends tools and buys upgrades.")],
+				["heart",t("Здоровье переходит из боя в бой. Лечат листья, привал и аптечка в кузнице.","Health carries from fight to fight. Leaves, a rest stop and the forge’s medicine restore it.")]]
+		"forge":
+			heading=t("Кузница","The forge")
+			lines=[["coin",t("Здесь монеты превращаются в подготовку к следующему бою: заряд для инструмента, броню или лечение.","Here coins become help for the next fight: charge for the tool, armour or healing.")],
+				["seal",t("Можно уехать без покупки. Тогда монеты пригодятся у прилавка в мастерской.","You can leave without buying. Then save the coins for the workshop counter.")]]
+		"shop":
+			heading=t("Мастерская","The workshop")
+			lines=[["seal",t("Воск тратится здесь. «Инструменты»: ремонт открывает новый инструмент для боя.","Wax is spent here. Tools: each repair opens a new tool for fights.")],
+				["heart",t("«Улучшения» остаются навсегда: больше здоровья, монет и заряда в начале забега.","Upgrades last forever: more health, coins and charge at the start of every run.")],
+				["coin",t("«Прилавок» появляется после маршрута: там монеты меняют на воск и припасы.","The counter opens after a route: trade coins there for wax and supplies.")]]
+		"reward":
+			heading=t("Реликвии","Relics")
+			lines=[["seal",t("Реликвия меняет правила боя. Нажми на вещь в ряду, чтобы прочитать, что она делает, и возьми одну.","A relic changes the rules of a fight. Tap an item in the row to read what it does, then take one.")],
+				["book",t("Реликвии едут с Марой до конца забега. С новым забегом сумка пустеет.","Relics stay with Mara until the run ends. A new run starts with an empty bag.")],
+				["flame",t("Мест в сумке: %d. Когда она полна, новую вещь можно взять только вместо старой.","The bag holds %d. Once it is full, a new relic can only replace an old one.")%g.max_relics()]]
+	tip_open=key
+	var shade:=plate(0,0,540,H,Color(0.12,0.09,0.06,0.5))
+	shade.mouse_filter=Control.MOUSE_FILTER_STOP
+	var card_h:=150.0+lines.size()*98
+	var y:=H-card_h-24
+	plate(18,y,504,card_h,Color("#f8f1e3"),INK_LINE,12,2)
+	label(heading,40,y+14,460,50,28,CREAM,true)
+	var ly:=y+70
+	for line in lines:
+		stamp(line[0],40,ly+24,34,34,Color("#a64530") if line[0]=="heart" else GOLD)
+		label(line[1],90,ly,410,92,19,Color("#3c2c20"))
+		ly+=98
+	button(t("Понятно","Got it"),40,y+card_h-74,460,58,close_tip,true)
+
+func close_tip() -> void:
+	if tip_open=="": return
+	if not S.has("tips"): S.tips=[]
+	if tip_open not in S.tips: S.tips.append(tip_open)
+	tip_open=""
+	g.persist()
+	render()
 
 func language() -> void:
 	S.lang=1-S.lang

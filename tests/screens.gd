@@ -22,7 +22,21 @@ func click(at:Vector2,down:bool) -> void:
 	ev.global_position=at
 	root.push_input(ev,true)
 
+# A first-visit note covers the screen once: photograph it, then close it.
+func clear_tip() -> void:
+	if app.tip_open=="": return
+	var key:String=app.tip_open
+	await shot("tip-"+key)
+	for node in app.canvas.get_children():
+		if node is Button and node.text in ["Got it","Понятно"]:
+			var at:Vector2=node.get_global_rect().get_center()
+			click(at,true)
+			click(at,false)
+			await wait_frames()
+	check(app.tip_open=="" and key in app.S.tips,"first-visit note "+key+" closes and stays closed")
+
 func tap_button(fragment:String) -> bool:
+	await clear_tip()
 	for node in app.canvas.get_children():
 		if node is Button and fragment in node.text and not node.disabled:
 			var at:Vector2=node.get_global_rect().get_center()
@@ -275,6 +289,7 @@ func run() -> void:
 	check(app.S.screen=="forge","baker road visits forge")
 	await tap_button("Leave without buying")
 	check(app.S.screen=="reward","forge road reaches relic drawer")
+	await clear_tip()
 	await shot("08-reward")
 	await tap_button("Ⅱ")
 	await tap_button("Русский")
@@ -350,6 +365,7 @@ func run() -> void:
 	done()
 
 func row(which:int) -> void:
+	await clear_tip()
 	var i:=0
 	for n in app.canvas.get_children():
 		if n is Button and n.text=="":
