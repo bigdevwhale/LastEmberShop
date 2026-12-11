@@ -6,6 +6,10 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [2.3.1] - 2026-12-11
+
+- The music is gone, and so is its switch in the pause menu. Sound effects stay.
+
 ## [2.3.0] - 2026-12-11
 
 - A longer prologue that sets up the story: the morning that never came, Mara and Jan at their workbench, the last embers in the shop's stove, the Glass City on the horizon and why every town guards its gate. Three new paintings.

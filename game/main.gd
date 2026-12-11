@@ -47,9 +47,6 @@ var tool_generation := 0
 var comic_down := Vector2.ZERO
 var sound_player := AudioStreamPlayer.new()
 var sounds := {}
-var music_player := AudioStreamPlayer.new()
-var music_now := ""
-var music_fade: Tween
 var timer_label: Label
 var bubble: Panel
 var bubble_text: Label
@@ -86,38 +83,11 @@ func _ready() -> void:
 	# the first launch follows the phone's light or dark setting
 	if not S.get("theme_chosen",false): S.dark=DisplayServer.is_dark_mode()
 	add_child(sound_player)
-	add_child(music_player)
 	for cue in ["tap","match","charge","strike","win"]:
 		if ResourceLoader.exists("res://art/"+cue+".wav"):
 			sounds[cue]=load("res://art/"+cue+".wav")
 	resized.connect(on_resize)
 	render()
-
-# One quiet loop for the road and the shop, another for a fight. They cross over with a short fade.
-func update_music() -> void:
-	# nothing to hear without a display, and a playing stream holds resources when a test quits
-	if DisplayServer.get_name()=="headless": return
-	var want:=""
-	if S.get("music",true): want="battle" if S.screen=="battle" and not S.tutorial else "road"
-	if want==music_now: return
-	music_now=want
-	if music_fade: music_fade.kill()
-	music_fade=create_tween()
-	if music_player.playing: music_fade.tween_property(music_player,"volume_db",-50.0,0.45)
-	music_fade.tween_callback(func():
-		music_player.stop()
-		if want=="" or not ResourceLoader.exists("res://art/music_"+want+".ogg"): return
-		var stream:AudioStreamOggVorbis=load("res://art/music_"+want+".ogg")
-		stream.loop=true
-		music_player.stream=stream
-		music_player.volume_db=-50.0
-		music_player.play())
-	if want!="": music_fade.tween_property(music_player,"volume_db",-18.0 if want=="battle" else -16.0,0.9)
-
-func _exit_tree() -> void:
-	if music_fade: music_fade.kill()
-	music_player.stop()
-	music_player.stream=null
 
 func on_resize() -> void:
 	if not busy and not S.is_empty(): render.call_deferred()
@@ -131,11 +101,9 @@ func tone(key:String) -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focus_active=false
-		if what==NOTIFICATION_APPLICATION_PAUSED: music_player.stream_paused=true
 		if not S.is_empty(): g.persist()
 	elif what==NOTIFICATION_APPLICATION_RESUMED or what==NOTIFICATION_APPLICATION_FOCUS_IN:
 		focus_active=true
-		music_player.stream_paused=false
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST and not S.is_empty():
 		back()
 
@@ -364,7 +332,6 @@ func render() -> void:
 		remove_child(canvas)
 		canvas.queue_free()
 	Pal.dark=S.get("dark",false)
-	update_music()
 	field=null
 	foe_portrait=null
 	foe_fill=null
@@ -1596,8 +1563,7 @@ func pause_screen() -> void:
 	if fighting:
 		camp_link(t("Памятка Мары","Mara’s field guide"),l(Road.TOWNS[g.district()]),14,controls,func():open_rules("pause"))
 		controls+=94
-	camp_toggle(t("Звук","Sound"),"sound",controls,30,232)
-	camp_toggle(t("Музыка","Music"),"music",controls,278,232)
+	camp_toggle(t("Звук","Sound"),"sound",controls)
 	camp_toggle(t("Тряска и вспышки","Shake and flashes"),"fx",controls+57)
 	camp_toggle(t("Тёмная тема","Dark theme"),"dark",controls+114)
 	controls+=57

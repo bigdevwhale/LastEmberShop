@@ -29,7 +29,6 @@ No ads, no purchases, no internet.
 - **The workshop and the counter.** Wax from every win repairs tools and buys upgrades. After every road three townsfolk come to the counter, and leftover coins buy wax and supplies for the next one. A lantern lights up on the awning for every town that gets its fire back.
 - **The story.** A prologue about the night that never ended, a scene at every town's gate, guards who speak before and after the fight, letters from the towns, Mara's memories of Jan, two choices along the way and two endings with an epilogue, then the endless road.
 - **Three difficulties.** Hearth, Road and Storm, switchable in the pause menu.
-- **Music.** One quiet loop for the road and the shop, another for fights. Switch it off in the pause menu.
 - **Light and dark.** A paper sketchbook by day and a night theme, following the phone or set in the pause menu.
 
 ## Build
@@ -46,4 +45,4 @@ Export with the Android preset in `export_presets.cfg`.
 
 ## License
 
-MIT. Fonts: Kurale and Literata (SIL OFL). Pictures were painted with the help of a neural network. The music is synthesised by `tools/make_music.py`.
+MIT. Fonts: Kurale and Literata (SIL OFL). Pictures were painted with the help of a neural network.
