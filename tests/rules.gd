@@ -63,6 +63,7 @@ func run() -> void:
 		var pair:Array=g.s.lesson_path[i]
 		check(g.play(pair[1],pair[0]),"tutorial accepts reversed taps")
 	check(g.s.screen=="battle" and g.s.step==1 and g.s.turn==0,"lesson flows into fight")
+	check(g.s.first_fight and not g.rule_on(0),"the first fight has no bell yet")
 	var clone:=Caravan.new()
 	clone.file_base=g.file_base
 	check(clone.restore() and clone.s==g.s and clone.board.tiles==g.board.tiles,"reload exact committed state")
@@ -111,20 +112,43 @@ func run() -> void:
 	g.s.mark=48
 	g.apply_turn([still],false)
 	check(g.s.screen=="defeat","second deadly strike ends the run")
-	# a strap holds while armour takes a third of the strike
+	# the bell rings from the second fight of the first road
+	g.new_run(false)
+	g.s.route=0
+	g.s.step=4
+	g.battle("boss")
+	check(not g.s.first_fight and g.rule_on(0),"the bell comes in after the first fight")
+	# a strap holds while armour takes a quarter of the strike
 	g.new_run(false)
 	g.s.route=12
 	g.s.step=1
 	g.battle("road")
 	var blow:=g.forecast_damage()
-	g.s.armor=ceili(blow/3.0)
+	g.s.armor=ceili(blow/4.0)
 	g.s.intent=1
 	g.apply_turn([still],false)
-	check(g.s.objective=="cargo" and g.s.cargo==g.s.straps,"armour for a third of the strike saves the strap")
+	check(g.s.objective=="cargo" and g.s.cargo==g.s.straps,"armour for a quarter of the strike saves the strap")
 	g.s.armor=0
 	g.s.intent=1
 	g.apply_turn([still],false)
 	check(g.s.cargo==g.s.straps-1,"bare strike breaks a strap")
+	g.s.difficulty=2
+	g.battle("road")
+	check(g.s.straps==4,"the storm adds a strap")
+	g.s.difficulty=1
+	# a wick lit on the strike turn halves the blow instead of stopping it
+	g.new_run(false)
+	g.s.route=15
+	g.s.step=1
+	g.battle("road")
+	check(g.s.objective=="beacon" and g.s.needed==7,"a road beacon fight has seven wicks")
+	var full:=g.forecast_damage()
+	g.s.armor=0
+	g.s.intent=1
+	var hp_before:int=g.s.hp
+	var lit:={"counts":[0,0,0,0,0],"hit":[g.s.beacons[0]],"made":{}}
+	g.apply_turn([lit],false)
+	check(g.s.progress==1 and g.report.get("softened",false) and hp_before-g.s.hp==ceili(full/2.0),"a lit wick takes half the strike")
 	# the counter
 	g.s.screen="shop"
 	g.s.money=20

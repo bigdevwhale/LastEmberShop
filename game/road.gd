@@ -39,8 +39,8 @@ const RULES = [
 	["Собери тройку у корня, чтобы срезать лозу. А листья на побегах подлечат Мару.","Match at the root to cut the vine. New shoots drop healing leaves."],
 	["Стрелка показывает, куда упадут фишки после обмена.","Follow the arrow. Tiles will settle in that direction after your swap."],
 	["Чтобы расколоть лёд, собери тройку на нём или в соседней клетке.","Match on or next to ice to crack it."],
-	["Прикрой груз щитами. Ремень лопнет, если броня приняла меньше трети удара.","Shield the mail. A strap breaks when armour takes less than a third of a strike."],
-	["Зажигай маяки по порядку. Собери фишки у светящегося фитиля.","Light the beacons in order. Match beside the glowing wick."],
+	["Прикрой груз щитами. Ремень лопнет, если броня приняла меньше четверти удара.","Shield the mail. A strap breaks when armour takes less than a quarter of a strike."],
+	["Зажигай маяки по порядку. Собери фишки у светящегося фитиля. Маяк, зажжённый в ход удара, ослабит его вдвое.","Light the beacons in order. Match beside the glowing wick. A wick lit on the strike turn takes half the blow."],
 	["Продержись до последнего удара барабана. Перед ударом собирай щиты.","Stay on your feet through the final drumbeat. Watch the countdown."],
 	["Собери тройку того же цвета, что и печать. Колпак откроется, и Ян ослабеет.","Match the seal’s colour before the strike to open the dome and weaken Jan."]]
 const PHASES = [

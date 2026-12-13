@@ -48,6 +48,8 @@ var tool_long := false
 var tool_generation := 0
 var comic_down := Vector2.ZERO
 var sound_player := AudioStreamPlayer.new()
+# a quiet stove-and-wind loop under everything; it has its own switch in the pause menu
+var ambience_player := AudioStreamPlayer.new()
 var sounds := {}
 var timer_label: Label
 var bubble: Panel
@@ -85,6 +87,10 @@ func _ready() -> void:
 	# the first launch follows the phone's light or dark setting
 	if not S.get("theme_chosen",false): S.dark=DisplayServer.is_dark_mode()
 	add_child(sound_player)
+	add_child(ambience_player)
+	if ResourceLoader.exists("res://art/ambience.wav") and DisplayServer.get_name()!="headless":
+		ambience_player.stream=load("res://art/ambience.wav")
+		ambience_player.volume_db=-21.0
 	for cue in ["tap","match","charge","strike","win"]:
 		if ResourceLoader.exists("res://art/"+cue+".wav"):
 			sounds[cue]=load("res://art/"+cue+".wav")
@@ -93,6 +99,15 @@ func _ready() -> void:
 
 func on_resize() -> void:
 	if not busy and not S.is_empty(): render.call_deferred()
+
+func _exit_tree() -> void:
+	ambience_player.stop()
+	ambience_player.stream=null
+
+func update_ambience() -> void:
+	var wanted:bool=ambience_player.stream!=null and focus_active and not S.is_empty() and S.get("sound",true) and S.get("ambience",true)
+	if wanted and not ambience_player.playing: ambience_player.play()
+	elif not wanted and ambience_player.playing: ambience_player.stop()
 
 func tone(key:String) -> void:
 	if S.sound and sounds.has(key):
@@ -103,9 +118,11 @@ func tone(key:String) -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focus_active=false
+		update_ambience()
 		if not S.is_empty(): g.persist()
 	elif what==NOTIFICATION_APPLICATION_RESUMED or what==NOTIFICATION_APPLICATION_FOCUS_IN:
 		focus_active=true
+		update_ambience()
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST and not S.is_empty():
 		back()
 
@@ -337,6 +354,7 @@ func render() -> void:
 		remove_child(canvas)
 		canvas.queue_free()
 	Pal.dark=S.get("dark",false)
+	update_ambience()
 	field=null
 	foe_portrait=null
 	foe_fill=null
@@ -575,6 +593,7 @@ func intent_text() -> String:
 		if S.guard in [Guards.ROOK,Guards.OWL,Guards.LYNX]: return l(Guards.COUNTERS[S.guard])
 		return t("Обычный удар","Plain strike")
 	match int(S.rule):
+		-1: return t("Прямой удар","A plain blow")
 		0:
 			var row:=int(S.mark/7)
 			if S.phase==2: return t("Удар по рядам %d–%d","Strike on rows %d–%d")%[maxi(1,row),mini(7,row+2)]
@@ -797,6 +816,7 @@ func battle_view() -> void:
 	elif S.get("extra_rule",-1)>=0: msg=t("Второе правило · ","Second rule · ")+intent_for_extra()
 	elif g.has_errand(): msg=l(Road.ERRANDS[d])+"  %d/%d"%[int(S.cargo==S.get("straps",3)) if d==4 else S.get("errand",0),g.errand_target()]
 	elif S.chief and S.phase==2: msg=l(Road.PHASES[d])
+	elif S.get("first_fight",false): msg=t("Угли бьют стража. Щиты примут его удар, листья лечат Мару. Удар придёт, когда счётчик дойдёт до нуля.","Coals hurt the guard. Shields take its blow, leaves heal Mara. The strike lands when the counter runs out.")
 	else: msg=l(Road.RULES[d])
 	var hint_space:=H-71-foot-77
 	var strip_top:=foot+77
@@ -994,6 +1014,7 @@ func animate_resolution(view) -> void:
 		tone("strike")
 		var text_hit:=t("Здоровье −%d   ·   Щиты поглотили %d","Health −%d   ·   Blocked %d")%[g.report.lost,g.report.blocked]
 		if g.report.canceled: text_hit=t("Удар не прошёл!","Strike canceled!")
+		elif g.report.get("softened",false): text_hit=t("Маяк ослабил удар · Здоровье −%d","The beacon took half · Health −%d")%g.report.lost
 		elif g.report.blocked>0 and g.report.lost==0: text_hit=t("Щиты выдержали удар!","Your shields held!")
 		if S.fx and g.report.lost>0 and is_instance_valid(view):
 			var base:Vector2=view.position
@@ -1604,7 +1625,7 @@ func camp_toggle(words:String,key:String,y:float,x:=30.0,w:=480.0) -> void:
 
 func pause_screen() -> void:
 	var fighting:bool=S.screen=="battle"
-	var y:=H-501.0-(94.0 if fighting else 0.0)
+	var y:=H-558.0-(94.0 if fighting else 0.0)
 	var base:=Color("#e0e7ea")
 	var side:=minf(430,y-129)
 	var py:=(y-98-side)*0.5
@@ -1620,9 +1641,10 @@ func pause_screen() -> void:
 		camp_link(t("Памятка Мары","Mara’s field guide"),l(Road.TOWNS[g.district()]),14,controls,func():open_rules("pause"))
 		controls+=94
 	camp_toggle(t("Звук","Sound"),"sound",controls)
-	camp_toggle(t("Тряска и вспышки","Shake and flashes"),"fx",controls+57)
-	camp_toggle(t("Тёмная тема","Dark theme"),"dark",controls+114)
-	controls+=57
+	camp_toggle(t("Треск огня и ветер","Crackling fire and wind"),"ambience",controls+57)
+	camp_toggle(t("Тряска и вспышки","Shake and flashes"),"fx",controls+114)
+	camp_toggle(t("Тёмная тема","Dark theme"),"dark",controls+171)
+	controls+=114
 	label(t("Язык","Language"),37,controls+121,133,53,22,CREAM)
 	for i in 2:
 		var words:String=["Русский","English"][i]

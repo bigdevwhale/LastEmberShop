@@ -6,6 +6,17 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [2.4.0] - 2026-12-13
+
+- Smoother difficulty. Plain ice and beacon fights are no longer a walk: ice cracks one block a turn on the road, and the road asks for seven wicks, eight on an elite crossing.
+- A wick lit on the strike turn now takes half the blow instead of all of it.
+- Chiefs who also guard ice, mail, beacons or the drum have less health, so the objective is half the fight and the health bar the other half. The drum chief has the least.
+- The mail is fairer: a strap breaks only when armour takes less than a quarter of a strike, elite and gate fights carry five straps, and the Storm adds one more.
+- Strikes are a little harder on Road and Storm, and Storm guards have more health. Across the campaign no fight type is a wall any more.
+- The first fight after the lesson teaches only coals, shields, leaves and the strike. The bell rings from the next fight on.
+- A quiet loop of a crackling stove and the night wind, with its own switch in the pause menu.
+- The game is much smaller: the paintings are stored with light compression.
+
 ## [2.3.2] - 2026-12-11
 
 - A short note the first time Mara reaches the road atlas, the forge, the workshop and the relic drawer: what coins, wax and relics are for and where to spend them.

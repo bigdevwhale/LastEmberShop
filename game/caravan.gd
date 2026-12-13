@@ -10,8 +10,8 @@ const START_RELICS := [0,2,3]
 const BREAD_HEAL := 6
 const RELIC_COUNT := 16
 # Enemy health multiplier and strike bonus for each difficulty: warm hearth, the road, the storm.
-const DIFFICULTY_HP := [0.8,1.0,1.25]
-const DIFFICULTY_POWER := [0,2,4]
+const DIFFICULTY_HP := [0.8,1.0,1.35]
+const DIFFICULTY_POWER := [0,4,5]
 # Workshop upgrades bought with wax: key, wax cost per level.
 const UPGRADES := [["hull",[4,7]],["purse",[3,5]],["oil",[4]],["hook",[9]]]
 # Guards have more health than in 2.0 so a fight lasts three or four strikes, not two.
@@ -19,6 +19,11 @@ const FOE_HP := 1.9
 # Every third strike is a heavy one: half as strong again, and it takes a turn longer to wind up.
 const HEAVY_EVERY := 3
 const STRIKE := 10
+# A chief that also guards ice, mail, beacons or a drum has this share of a plain chief's health:
+# the objective is half the fight, so the health bar should not be all of it.
+const CHIEF_OBJECTIVE_HP := 0.8
+# The drum chief only has to be outlasted for three strikes, so the fight is all health bar and drum.
+const CHIEF_DRUM_HP := 0.65
 # Customers at the counter after a finished route: what they pay with, how much, what they give, how much.
 const OFFERS := [["money",5,"wax",1],["money",9,"wax",2],["money",4,"guard",6],["money",5,"charge",6],["money",5,"heal",8]]
 var board := Board.new()
@@ -31,7 +36,7 @@ var report := {}
 
 func fresh() -> void:
 	board.rng.randomize()
-	s = {"screen":"comic","lang":0,"fx":true,"sound":true,"dark":false,"theme_chosen":false,"seen_intro":false,"comic":-1,"page":0,
+	s = {"screen":"comic","lang":0,"fx":true,"sound":true,"ambience":true,"dark":false,"theme_chosen":false,"seen_intro":false,"comic":-1,"page":0,
 		"unlocked":0,"wax":0,"repairs":0,"selected_tool":0,"kit":-1,"ending":-1,"letters":[],
 		"memories":[],"decisions":{},"next_guard":0,"story_return":"shop",
 		"route":0,"step":0,"endless":0,"hp":MAX_HP,"armor":0,"money":0,"charge":6,"relics":[],
@@ -82,6 +87,7 @@ func restore() -> bool:
 	s.merge({"dark":false,"theme_chosen":false})
 	s.merge({"difficulty":1,"upgrades":{},"best_endless":0,"dealt":0,"lost_hp":0,"fight_waves":0},false)
 	s.merge({"ember":true,"offers":[],"served":[],"next_charge":0,"next_heal":0,"tips":[]},false)
+	s.merge({"ambience":true},false)
 	board.tiles = s.tiles.duplicate()
 	board.rng.state = s.rng
 	return true
@@ -188,6 +194,10 @@ func battle(path: String,save := true) -> void:
 	var chief:=boss_stop()
 	var practice: bool = s.step==0 and rank_in_town()==0 and s.route<24
 	var rule := d
+	# The first real fight after the lesson teaches only coals, shields, leaves and the announced strike;
+	# the town's own rule (the bell) waits for the next one.
+	var first_fight: bool = s.route==0 and s.step==1 and path!="lesson"
+	if first_fight: rule = -1
 	var objective := "fight"
 	if path != "lesson":
 		match rule:
@@ -201,11 +211,11 @@ func battle(path: String,save := true) -> void:
 	if s.route == 0 and not elite:
 		hp = 18
 	elif path!="lesson":
-		hp = roundi(hp*FOE_HP*DIFFICULTY_HP[int(s.get("difficulty",1))])
+		hp = roundi(hp*FOE_HP*DIFFICULTY_HP[int(s.get("difficulty",1))]*chief_share(chief,objective))
 	s.merge({"screen":"battle","enemy":hp,"max_enemy":hp,"elite":elite,"chief":chief,"practice":practice,
-		"intent":3 if practice else 2,"power":maxi(2,STRIKE+d/2+(2 if elite else 0)+DIFFICULTY_POWER[int(s.get("difficulty",1))]),"phase":1,"rule":rule,
+		"intent":3 if practice else 2,"power":maxi(2,STRIKE+d/2+(2 if elite else 0)+DIFFICULTY_POWER[int(s.get("difficulty",1))]),"phase":1,"rule":rule,"first_fight":first_fight,
 		"mark":board.rng.randi_range(8,40),"seal":board.rng.randi_range(0,4),"objective":objective,
-		"progress":0,"needed":3,"cargo":4 if elite else 3,"straps":4 if elite else 3,"ice":[9,25,38],"beacons":[36,24,12],"vines":[],
+		"progress":0,"needed":3,"cargo":straps_for(elite),"straps":straps_for(elite),"ice":[9,25,38],"beacons":[36,24,12],"vines":[],
 		"gravity":1 if rule==2 else 0,"tide_step":0,"turn":0,"tutorial":0,"armor":0,"hits":0,"interrupted":false,
 		"timed":path=="clock","timer":100.0,"bonus":0,"procs":[],"extra_rule":-1,
 		"guard":guard_for(path),"countered":false,"dealt":0,"lost_hp":0,"fight_waves":0},true)
@@ -222,10 +232,11 @@ func battle(path: String,save := true) -> void:
 		if s.route==0 and s.step==1: s.orders=[4]
 		else: s.orders=shuffled([0,1,2,3,4]).slice(0,3 if elite else 2)
 	if rule==3 and not practice:
-		s.ice=shuffled([8,10,12,16,18,22,24,26,30,32,36,38,40]).slice(0,11 if elite else 9)
+		s.ice=shuffled([8,10,12,16,18,22,24,26,30,32,36,38,40]).slice(0,(9 if chief else 11) if elite else 9)
 	if rule==5:
-		# five wicks to light in order, six at the last gate; a practice fight asks for two
-		s.needed=6 if elite else 5
+		# seven wicks to light in order, eight on an elite crossing, five at the chief who also has to fall;
+		# a practice fight asks for two
+		s.needed=(5 if chief else 8) if elite else 7
 		s.beacons=shuffled([8,12,18,22,26,30,36,40]).slice(0,s.needed)
 	if practice:
 		s.needed=2
@@ -252,6 +263,15 @@ func battle(path: String,save := true) -> void:
 		s.charge+=oil
 		s.stats[10]=s.stats.get(10,0)+oil
 	if save: persist()
+
+func chief_share(chief:bool,objective:String) -> float:
+	if not chief: return 1.0
+	if objective=="survive": return CHIEF_DRUM_HP
+	return CHIEF_OBJECTIVE_HP if objective in ["ice","cargo","beacon"] else 1.0
+
+# Mail straps: three on the road, five at an elite or the gate, one more in the storm where fights run longer.
+func straps_for(elite:bool) -> int:
+	return (5 if elite else 3)+int(int(s.get("difficulty",1))==2)
 
 func rule_on(id: int) -> bool:
 	return s.rule==id or s.extra_rule==id
@@ -376,7 +396,7 @@ func apply_turn(waves: Array, used_tool: bool, target := -1) -> void:
 					raw_heal += 2
 		if rule_on(3):
 			for p in s.ice.duplicate():
-				if touches(hit,p) and s.progress-progress_before<2:
+				if touches(hit,p) and s.progress-progress_before<(2 if s.chief else 1):
 					s.ice.erase(p)
 					s.progress+=1
 		if rule_on(5) and s.progress < s.needed and s.progress-progress_before<(2 if has_errand() else 1) and touches(hit,s.beacons[mini(s.progress,s.beacons.size()-1)]):
@@ -522,8 +542,12 @@ func forecast_damage() -> int:
 	return power
 
 func strike() -> void:
-	var canceled: bool = s.interrupted and (rule_on(0) or rule_on(1) or rule_on(5) or rule_on(7))
+	var canceled: bool = s.interrupted and (rule_on(0) or rule_on(1) or rule_on(7))
 	var power:int=0 if canceled else forecast_damage()
+	# a wick lit on the strike turn takes half the blow, not all of it
+	var softened: bool = not canceled and s.interrupted and rule_on(5) and power>0
+	if softened: power=ceili(power/2.0)
+	report.softened=softened
 	if rule_on(0) and power>0:
 		for p in 49:
 			if absi(int(p/7)-int(s.mark/7)) < s.phase and board.kind(board.tiles[p])>0:
@@ -559,8 +583,8 @@ func strike() -> void:
 		s.hp=1
 		s.charge=mini(18,s.charge+COST)
 		report.ember=true
-	if rule_on(4) and blocked*3<power:
-		# a strap holds while armour takes at least a third of the strike
+	if rule_on(4) and blocked*4<power:
+		# a strap holds while armour takes at least a quarter of the strike
 		s.cargo-=2 if s.phase==2 and blocked==0 else 1
 	if power>0:
 		var kept:=int((s.armor-blocked)/2) if 11 in s.relics else 0
